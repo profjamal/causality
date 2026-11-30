@@ -15,7 +15,7 @@ dir.create("output/figures")
 # Setup 2. Install and load packages
 # Install once if needed:
 # install.packages(c("dplyr", "labelled", "dagitty", "ggdag", "ggplot2",
-#                    "gtsummary", "flextable", "lavaan"))
+#                    "gtsummary", "flextable", "lavaan", "semPlot"))
 library(dplyr)
 library(labelled)
 library(dagitty)
@@ -24,6 +24,7 @@ library(ggplot2)
 library(gtsummary)
 library(flextable)
 library(lavaan)
+library(semPlot)
 
 # Setup 3. Import the raw data: dat_ori
 url <- paste0("https://raw.githubusercontent.com/profjamal/causality/main/",
@@ -64,14 +65,10 @@ head(dat, 10)
 # O: Baseline smoking cessation.
 # T: Baseline visit; the indicators describe dependence before baseline cessation.
 # Analysis question: Is higher dependence associated with less cessation?
-# Baseline measurements cannot establish the effect of reducing dependence.
 
 # Analysis 2. Structure and analysis plan
-# dep is a latent (unobserved) construct; cigs_day, urge and withdraw are indicators.
-# Plan: describe the data, specify one SEM, fit it, assess fit, then read its paths.
-# Age and annual income are baseline adjustment variables for cessation.
-# Pack-years is modelled as a consequence of longstanding dependence and age;
-# it is not added to the cessation equation as a confounder in this structure.
+# DAG: plan causal structure and adjustment. SEM: estimate the specified parameters.
+# dep is latent; age and income adjust cessation in this proposed model.
 dag <- dagitty('dag {
   dep [latent, pos="0,1"]
   cigs_day [pos="-3,3"]
@@ -92,7 +89,6 @@ dag <- dagitty('dag {
   income_10k -> stop_smoke
 }')
 plot(dag)
-# This diagram records assumptions; it does not establish them.
 
 # Analysis 3. Descriptive analysis and presentation table
 tab_desc <- dat %>%
@@ -105,30 +101,29 @@ tab_desc <- dat %>%
   add_overall() %>%
   modify_caption("Dependence indicators and baseline characteristics by smoking status")
 tab_desc
-# Compare the three indicator values between groups. These are descriptive comparisons.
 
 # Analysis 4. SEM analysis and interpretation
 # 4a. Specify the model
-# =~ defines a latent variable through its indicators; ~ defines a regression.
 mod <- '
   dep =~ cigs_day + urge + withdraw
   dep ~ income_10k
   pack_yr ~ dep + age
   stop_smoke ~ dep + age + income_10k
 '
-# The first line is the measurement component; the remaining lines are structural.
-# Higher values of all three indicators represent greater nicotine dependence.
 
 # 4b. Fit the model
 fit <- sem(mod, data = dat, ordered = "stop_smoke", estimator = "WLSMV",
            auto.cov.y = FALSE)
-# ordered identifies the binary outcome; WLSMV handles it as categorical.
-# auto.cov.y = FALSE keeps unlisted residual covariances fixed at zero.
+lavInspect(fit, "converged")
+
+p_sem <- semPaths(fit, whatLabels = "hide", layout = "tree2", style = "lisrel",
+                  residuals = FALSE, intercepts = FALSE, thresholds = FALSE,
+                  exoCov = FALSE, nCharNodes = 0, sizeMan = 12, sizeMan2 = 5, sizeLat = 10,
+                  label.cex = 1.1, label.scale = FALSE, edge.label.cex = 1.1,
+                  edge.color = "black")
 summary(fit, standardized = TRUE, fit.measures = TRUE, rsquare = TRUE)
 
 # 4c. Check convergence and model fit
-lavInspect(fit, "converged")
-# Continue interpreting only if this is TRUE and estimation has no unresolved warnings.
 fm <- fitMeasures(fit, c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr"))
 fm
 fit_res <- data.frame(Measure = c("Scaled CFI", "Scaled TLI", "Scaled RMSEA", "SRMR"),
@@ -137,11 +132,13 @@ tab_fit <- flextable(fit_res) %>%
   colformat_double(digits = 3) %>%
   autofit()
 tab_fit
-# CFI/TLI near 1 and small RMSEA/SRMR suggest better fit; consider them together.
-# TLI may be slightly above 1. Good fit does not prove causation.
 
 # 4d. Present and interpret the loadings and structural paths
-# parameterEstimates() extracts the numbers from fit; it does not fit another model.
+p_std <- semPaths(fit, whatLabels = "std", layout = "tree2", style = "lisrel",
+                  residuals = FALSE, intercepts = FALSE, thresholds = FALSE,
+                  exoCov = FALSE, nCharNodes = 0, sizeMan = 12, sizeMan2 = 5, sizeLat = 10,
+                  label.cex = 1.1, label.scale = FALSE, edge.label.cex = 1.1,
+                  edge.color = "black")
 res <- parameterEstimates(fit, standardized = TRUE) %>%
   filter(op %in% c("=~", "~")) %>%
   mutate(Path = paste(lhs, op, rhs),
@@ -161,25 +158,14 @@ tab_sem <- flextable(res) %>%
     "The first unstandardised loading is fixed at 1 to set the latent scale; it has no estimated CI or p-value."
   ))
 tab_sem
-# First read the =~ rows: do all three indicators reflect dependence in the expected direction?
-# Then read stop_smoke ~ dep: a negative coefficient indicates less cessation
-# propensity at higher dependence, accounting for age and income.
-# This is a probit coefficient, NOT an OR, risk difference or percentage change.
-# Other ~ rows describe the baseline relationships included in the model.
 
 # Analysis 5. Suggested methods and results
-# Methods: One SEM linked nicotine dependence to three indicators and to baseline
-# cessation, with the specified age, income and pack-year relationships.
-# Cessation was binary; estimation used WLSMV. Report fit indices and path CIs.
-# Results: Standardised loadings were __, __ and __. Scaled CFI = __,
-# TLI = __, RMSEA = __ and SRMR = __. The dependence–cessation path was
-# b = __ (95% CI __ to __), with standardised coefficient __.
+# Methods: Describe indicators, structural paths, WLSMV and model-fit assessment.
+# Results: Report fit indices, loadings and the dependence–cessation path with its CI.
 
 # Analysis 6. Conclusion: answer the question
-# Higher dependence was associated with [lower / higher / uncertain] cessation
-# propensity, accounting for age and income. The findings [support / do not
-# clearly support] the proposed relationship. These baseline data do not show
-# that an intervention reducing dependence would cause cessation.
+# Higher dependence was associated with __ cessation propensity, accounting for age and income.
+# Baseline data do not establish that reducing dependence would cause cessation.
 
 # Analysis 7. Save tables and figures
 ft_desc <- as_flex_table(tab_desc) %>%
@@ -195,6 +181,10 @@ p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
   scale_y_continuous(expand = expansion(mult = 0.15))
 ggsave("output/figures/s11_structure.png", p_dag, width = 10, height = 7, dpi = 300)
 
-# Summary: define the measurement model, fit the SEM, assess fit, read the paths,
-# and answer the question without treating good model fit as proof of causation.
+p_sem <- qgraph::qgraph(p_sem, filetype = "png", filename = "output/figures/s11_sem_structure",
+               width = 10, height = 7)
+p_std <- qgraph::qgraph(p_std, filetype = "png", filename = "output/figures/s11_sem_estimates",
+               width = 10, height = 7)
+
+# Summary: specify the model, fit, check fit, interpret and answer the question.
 # End of practical
