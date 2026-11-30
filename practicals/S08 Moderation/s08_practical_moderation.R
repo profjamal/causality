@@ -87,8 +87,8 @@ head(dat, 10)
 # Four analysis steps:
 # - Describe cancer by smoking group, overall and within asbestos groups.
 # - Fit the adjusted outcome model with interaction.
-# - Present and assess the interaction term using gtsummary.
-# - Present the adjusted cessation OR in each asbestos group.
+# - Assess interaction, then present joint and group ORs with flextable.
+# - Interpret the comparisons and save the two-panel results table.
 # C = age, sex, baseline pack-years and annual income per person.
 
 # Structure A: ordinary causal DAG - identify adjustment with this diagram.
@@ -224,67 +224,92 @@ summary(fit)
 # The cessation coefficient applies to asbestos = No.
 # The asbestos coefficient applies to Continued smoking. Neither is an overall effect.
 
-# 4b. Present and assess the interaction term
-# gtsummary reads the fitted model directly and displays ORs, CIs and p-values.
-tab_int <- tbl_regression(
-  fit, exponentiate = TRUE,
-  include = "stop_smoke:asbestos",
-  show_single_row = "stop_smoke:asbestos",
-  label = list(`stop_smoke:asbestos` ~ "Interaction: ratio of ORs (Yes / No)")
-)
-tab_int
-# This is the RATIO of cessation ORs: asbestos Yes / No. Null = 1.
-# It tests whether the cessation OR differs between the two asbestos groups.
+# 4b. Read the interaction estimate
+# coef() extracts log-odds coefficients; confint() gives their profile CIs.
+# exp() converts these to ORs, or a ratio of ORs for the interaction term.
+est <- exp(cbind(OR = coef(fit), confint(fit)))
+int <- est["stop_smokeStopped smoking:asbestosYes", ]
+p_int <- coef(summary(fit))["stop_smokeStopped smoking:asbestosYes", "Pr(>|z|)"]
+int
+p_int
+# Ratio of ORs: asbestos Yes / No. Null = 1.
+# If supported, retain interaction and report cessation ORs in both groups.
+# If inconclusive, report the uncertainty; do not conclude equal effects or
+# automatically remove interaction. Do not compare separate subgroup p-values.
 
-# If p < 0.05: evidence that the ORs differ. Retain the interaction and report
-# the cessation OR in EACH asbestos group, plus their interaction comparison.
-# If p >= 0.05: no clear evidence of a difference. Examine the CI for uncertainty;
-# do not conclude the effects are equal or drop the interaction automatically.
-# Report planned group estimates in either case. A model without interaction
-# assumes one cessation OR across asbestos groups; use it only if the question
-# and uncertainty justify that assumption, not just because p >= 0.05.
-# Here the interaction is supported, so keep the interaction model.
+# 4c. Estimate joint associations against ONE reference group
+# The four-level group is another way to write the SAME interaction model.
+dat$group <- factor(paste(dat$stop_smoke, dat$asbestos, sep = " / "),
+  levels = c("Stopped smoking / No", "Stopped smoking / Yes",
+             "Continued smoking / No", "Continued smoking / Yes"))
+fit_joint <- glm(lung_ca ~ group + age + sex + pack_yr + income_pc,
+                 family = binomial(), data = dat)
+est_joint <- exp(cbind(OR = coef(fit_joint), confint(fit_joint)))
+est_joint <- est_joint[startsWith(rownames(est_joint), "group"), ]
 
-# 4c. Asbestos = No: use the original model's reference group.
-tab_no <- tbl_regression(
-  fit, exponentiate = TRUE, include = stop_smoke,
-  show_single_row = stop_smoke
-)
+joint <- dat %>%
+  group_by(group, stop_smoke, asbestos) %>%
+  summarise(cases = sum(lung_ca == "Yes"), n = n(), .groups = "drop") %>%
+  arrange(group)
+joint$OR <- c(1, est_joint[, 1])
+joint$Lower <- c(NA, est_joint[, 2])
+joint$Upper <- c(NA, est_joint[, 3])
+joint$Count <- sprintf("%d/%d (%.1f%%)", joint$cases, joint$n,
+                        100 * joint$cases / joint$n)
+joint$Estimate <- c("1.00 (reference)",
+  sprintf("%.2f (%.2f to %.2f)", est_joint[, 1], est_joint[, 2], est_joint[, 3]))
 
-# 4d. Asbestos = Yes: change the reference and refit the SAME model.
-dat_yes <- dat %>%
-  mutate(asbestos = relevel(asbestos, ref = "Yes"))
+# 4d. Estimate cessation ORs WITHIN each asbestos group
+no <- est["stop_smokeStopped smoking", ]
+# Change the asbestos reference to display the other cessation OR.
+dat_yes <- dat %>% mutate(asbestos = relevel(asbestos, ref = "Yes"))
 fit_yes <- update(fit, data = dat_yes)
-tab_yes <- tbl_regression(
-  fit_yes, exponentiate = TRUE, include = stop_smoke,
-  show_single_row = stop_smoke
+est_yes <- exp(cbind(OR = coef(fit_yes), confint(fit_yes)))
+yes <- est_yes["stop_smokeStopped smoking", ]
+# This uses all participants; it is not a separate subgroup regression.
+effects <- data.frame(
+  Comparison = c("Cessation: asbestos No", "Cessation: asbestos Yes",
+                 "Interaction: ratio of ORs (Yes / No)"),
+  OR = c(no[1], yes[1], int[1]),
+  Lower = c(no[2], yes[2], int[2]),
+  Upper = c(no[3], yes[3], int[3])
 )
-# Changing the reference changes the coefficient's meaning, not fitted risks.
-# Both group ORs use all participants and retain the main effects and interaction.
+effects$Estimate <- sprintf("%.2f (%.2f to %.2f)",
+                            effects$OR, effects$Lower, effects$Upper)
+effects$p <- c("", "", ifelse(p_int < 0.001, "<0.001", sprintf("%.3f", p_int)))
 
-# 4e. Compare the two group ORs side by side. The interaction table is separate.
-tab_res <- tbl_merge(
-  list(tab_no, tab_yes),
-  tab_spanner = c("**Asbestos: No**", "**Asbestos: Yes**")
-) %>%
-  modify_header(label = "**Comparison**") %>%
-  modify_caption("Adjusted ORs: stopped versus continued smoking, by asbestos exposure") %>%
-  modify_source_note(
-    "Adjusted for age, sex, baseline pack-years and annual income per person. See the separate interaction table to compare the group ORs."
-  )
-tab_res
+# 4e. Display the publication table in TWO panels using flextable
+# A: all four groups compared with stopped smoking / no asbestos.
+tab_joint <- flextable(joint[, c("stop_smoke", "asbestos", "Count", "Estimate")]) %>%
+  set_header_labels(stop_smoke = "Smoking status", asbestos = "Asbestos",
+                    Count = "Cancer cases/N (%)", Estimate = "Adjusted OR (95% CI)") %>%
+  fontsize(size = 10, part = "all") %>%
+  autofit() %>%
+  add_footer_lines("Reference: stopped smoking without asbestos. Counts and percentages are observed; ORs are adjusted.")
+tab_joint
 
-# For each group, compare STOPPED with CONTINUED smoking:
-# OR < 1 indicates lower cancer odds; OR > 1 indicates higher odds.
-# For example, OR = 0.48 means about 52% lower ODDS, not 52% lower risk.
-# For these data, ORs are about 0.48 (No) and 0.19 (Yes): a stronger inverse
-# association in the asbestos group. Their ratio is about 0.39, p = 0.002.
-# This is interaction on the ODDS scale; it need not hold on other scales.
-# Do not infer a group difference from one subgroup being significant and the other not.
+# B: cessation versus continued smoking within each asbestos group,
+# followed by the direct comparison of those ORs.
+tab_effect <- flextable(effects[, c("Comparison", "Estimate", "p")]) %>%
+  set_header_labels(Comparison = "Comparison", Estimate = "OR / ratio (95% CI)",
+                    p = "Interaction p-value") %>%
+  fontsize(size = 10, part = "all") %>%
+  autofit() %>%
+  add_footer_lines(c(
+    "Cessation ORs compare stopped with continued smoking. The final row is the ratio of these ORs (asbestos Yes / No).",
+    "Adjusted for age, sex, baseline pack-years and annual income per person. CI = confidence interval; OR = odds ratio.",
+    "Profile-likelihood CIs; Wald interaction test. This reports interaction on the odds-ratio scale only."
+  ))
+tab_effect
+# Read A using its ONE common reference; read B as within-group comparisons.
+# OR < 1 means lower cancer ODDS, not the same percentage reduction in risk.
+# A ratio of ORs below 1 means a smaller cessation OR in the asbestos group.
+# Use estimates and CIs together. Neither panel alone proves causation.
 
 # Analysis 5. Suggested methods and results
 # Methods: State exposure coding, moderator reference, covariates and interaction.
-# Results: Cessation OR without asbestos = __ (95% CI __ to __);
+# Results: Report joint ORs against the stated common reference.
+# Cessation OR without asbestos = __ (95% CI __ to __);
 # with asbestos = __ (__ to __); ratio of ORs = __ (__ to __), p = __.
 
 # Analysis 6. Conclusion: answer the question
@@ -315,16 +340,8 @@ ft_desc <- as_flex_table(tab_desc) %>%
   set_table_properties(layout = "autofit", width = 1)
 save_as_docx(ft_desc, path = "output/tables/s08_descriptive.docx")
 
-ft <- as_flex_table(tab_res) %>%
-  fontsize(size = 10, part = "all") %>%
-  width(j = 1, width = 1.4) %>%
-  width(j = c(2, 5), width = 0.55) %>%
-  width(j = c(3, 6), width = 0.95) %>%
-  width(j = c(4, 7), width = 0.7) %>%
-  set_table_properties(layout = "fixed")
-ft_int <- as_flex_table(tab_int)
-save_as_docx("Adjusted group comparisons" = ft,
-             "Interaction comparison" = ft_int,
+save_as_docx("A. Joint associations" = tab_joint,
+             "B. Cessation associations and interaction" = tab_effect,
              path = "output/tables/s08_results.docx")
 
 p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
