@@ -164,7 +164,9 @@ tab_cancer
 # Use the interaction model below to compare the effects between asbestos groups.
 
 
-# 3b. Make the within-group comparison explicit
+# 3b. Optional illustration: see within-group differences more clearly
+# This extra table and plot are descriptive, not required for the interaction analysis.
+# You may skip this block and continue at 3c.
 risk <- dat %>%
   group_by(asbestos, stop_smoke) %>%
   summarise(n = n(), cases = sum(lung_ca == "Yes"),
@@ -201,6 +203,8 @@ p_risk
 # Similar cancer percentages among quitters do not mean similar cessation effects.
 # These are unadjusted risk differences; they do not test adjusted OR interaction.
 # The model below compares adjusted cessation ORs on the odds scale.
+
+# End of optional illustration
 
 # 3c. Describe baseline characteristics
 # Mean (SD) for age and pack-years; median (Q1, Q3) for income; n (%) for categories.
@@ -254,8 +258,11 @@ groups <- emmeans(fit, ~ stop_smoke * asbestos)
 cmp_joint <- contrast(groups, "trt.vs.ctrl", ref = 2)
 res_joint <- as.data.frame(summary(cmp_joint, type = "response", infer = TRUE,
                                     adjust = "none"))
-# Reuse the descriptive counts, which have the same group order.
-joint <- risk
+# Count the four groups independently of the optional illustration.
+joint <- dat %>%
+  group_by(asbestos, stop_smoke) %>%
+  summarise(n = n(), cases = sum(lung_ca == "Yes"),
+            cancer_pct = 100 * cases / n, .groups = "drop")
 joint$Count <- sprintf("%d/%d (%.1f%%)", joint$cases, joint$n, joint$cancer_pct)
 joint$Estimate <- "1.00 (reference)"
 joint$Estimate[-2] <- sprintf("%.2f (%.2f to %.2f)", res_joint$odds.ratio,
@@ -307,9 +314,10 @@ tab_effect
 # answer; a causal interpretation requires the stated assumptions.
 
 # Analysis 7. Save tables and figures
-save_as_docx(ft_risk, path = "output/tables/s08_risk_comparison.docx")
-ggsave("output/figures/s08_risk_comparison.png", p_risk,
-       width = 9, height = 5, dpi = 300)
+# Optional: run these save commands only if you ran step 3b.
+# save_as_docx(ft_risk, path = "output/tables/s08_risk_comparison.docx")
+# ggsave("output/figures/s08_risk_comparison.png", p_risk,
+#        width = 9, height = 5, dpi = 300)
 
 ft_group <- as_flex_table(tab_group) %>%
   fontsize(size = 10, part = "all") %>%
