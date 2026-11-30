@@ -234,7 +234,13 @@ summary(fit)
 # The coefficients are log odds; step 4b presents the easier-to-read ORs.
 
 # 4b. Estimate cessation ORs within each asbestos group
-# | asbestos means: compare smoking groups separately within each asbestos group.
+# NEW TOOL: emmeans uses fit; it does not fit another regression.
+# summary(fit) gives the cessation coefficient for No asbestos only.
+# We now ask: what is the cessation OR in EACH asbestos group?
+# emmeans() prepares model-based comparisons; pairs() compares stopped vs continued.
+# summary(..., type = "response") shows these comparisons as ORs with CIs.
+# These are adjusted comparisons from the same model, not separate subgroup models.
+# | asbestos means: do this separately within each asbestos group.
 em <- emmeans(fit, ~ stop_smoke | asbestos)
 # reverse = TRUE compares stopped with continued smoking (our factor order).
 cmp <- pairs(em, reverse = TRUE)
