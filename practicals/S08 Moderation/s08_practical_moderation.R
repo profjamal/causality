@@ -234,13 +234,13 @@ tab_no
 
 # 4c. Show the cessation OR with asbestos
 # relevel() changes the reference; update() repeats the same model formula.
-dat <- dat %>%
-  mutate(asbestos = relevel(asbestos, ref = "Yes"))
-fit_yes <- update(fit, data = dat)
+fit_yes <- update(fit, data = dat %>%
+                    mutate(asbestos = relevel(asbestos, ref = "Yes")))
 tab_yes <- tbl_regression(fit_yes, exponentiate = TRUE, include = stop_smoke) %>%
   modify_caption("Cessation vs continued smoking: asbestos exposure")
 tab_yes
 # Both fits use everyone and retain the interaction. Only the reference changes.
+# The change is inside update(), so dat keeps its original labels and levels.
 # Each OR compares stopped with continued smoking within that asbestos group.
 # OR < 1 means lower cancer odds; read each OR with its 95% CI.
 # Use the interaction test in 4a, not the two subgroup p-values, to compare ORs.
