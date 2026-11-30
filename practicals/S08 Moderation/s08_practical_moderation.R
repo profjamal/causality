@@ -220,15 +220,18 @@ tab_desc <- dat %>%
 tab_desc
 
 # Analysis 4. Analysis and interpretation
+# Two core steps: fit and understand the model, then show cessation ORs by asbestos.
 # 4a. Fit the adjusted model with interaction
 # * includes cessation, asbestos and their interaction.
 # family = binomial() fits logistic regression for the binary cancer outcome.
 fit <- glm(lung_ca ~ stop_smoke * asbestos + age + sex + pack_yr + income_pc,
            family = binomial(), data = dat)
 summary(fit)
-# summary() gives log-odds coefficients; exp(beta) gives odds ratios.
-# The cessation coefficient applies to asbestos = No.
-# The asbestos coefficient applies to Continued smoking. Neither is an overall effect.
+# KEY: stop_smoke * asbestos includes stop_smoke + asbestos + stop_smoke:asbestos.
+# The interaction row (with :) tests whether the cessation OR differs by asbestos.
+# The stop_smoke row alone describes the No-asbestos reference group.
+# age, sex, pack_yr and income_pc are the baseline adjustment variables.
+# The coefficients are log odds; step 4b presents the easier-to-read ORs.
 
 # 4b. Estimate cessation ORs within each asbestos group
 # | asbestos means: compare smoking groups separately within each asbestos group.
@@ -240,7 +243,21 @@ res
 # For these logistic-model contrasts, type = "response" gives ORs.
 # infer = TRUE includes CIs and tests. These are pointwise 95% Wald CIs.
 
-# 4c. Compare the two cessation ORs: the interaction
+# Show the two cessation ORs in a simple table.
+tab_cess <- flextable(res[, c("asbestos", "odds.ratio", "asymp.LCL", "asymp.UCL")]) %>%
+  set_header_labels(asbestos = "Asbestos", odds.ratio = "Cessation OR",
+                    asymp.LCL = "Lower 95% CI", asymp.UCL = "Upper 95% CI") %>%
+  colformat_double(digits = 2) %>%
+  autofit()
+tab_cess
+# Each OR compares stopped with continued smoking within that asbestos group.
+# OR < 1 means lower cancer odds. Read each OR with its CI.
+# Use the interaction term in summary(fit) to assess whether the ORs differ.
+# Two separate subgroup p-values are not an interaction test.
+
+# Analysis 5. Suggested methods and results
+# The core analysis is complete. These commands prepare the fuller paper table.
+# 5a. Publication reporting: compare the two cessation ORs
 # Compare the asbestos Yes OR with the asbestos No OR.
 cmp_int <- pairs(cmp, by = NULL, reverse = TRUE)
 res_int <- as.data.frame(summary(cmp_int, type = "response", infer = TRUE,
@@ -251,7 +268,7 @@ p_int <- res_int$p.value
 # If inconclusive, report uncertainty; do not conclude equal effects or
 # automatically remove interaction. Do not compare separate subgroup p-values.
 
-# 4d. Prepare the four-group comparison against one common reference
+# 5b. Publication reporting: joint group comparisons
 # Order: Continued/No, Stopped/No, Continued/Yes, Stopped/Yes.
 groups <- emmeans(fit, ~ stop_smoke * asbestos)
 # Row 2 (Stopped/No) is the reference for all three joint comparisons.
@@ -268,7 +285,7 @@ joint$Estimate <- "1.00 (reference)"
 joint$Estimate[-2] <- sprintf("%.2f (%.2f to %.2f)", res_joint$odds.ratio,
                               res_joint$asymp.LCL, res_joint$asymp.UCL)
 
-# 4e. Display the results in two simple flextable panels
+# 5c. Publication reporting: display the full table
 # Panel A: all four groups use the SAME reference (Stopped/No).
 tab_joint <- flextable(joint[, c("stop_smoke", "asbestos", "Count", "Estimate")]) %>%
   set_header_labels(stop_smoke = "Smoking status", asbestos = "Asbestos",
@@ -299,7 +316,7 @@ tab_effect
 # Read estimates AND CIs. OR < 1 means lower cancer odds, not risk.
 # These model comparisons do not by themselves establish causation.
 
-# Analysis 5. Suggested methods and results
+# Write the methods and results
 # Methods: State exposure coding, references, adjustment variables and interaction.
 # Group comparisons used emmeans with pointwise 95% Wald CIs and Wald tests.
 # Planned comparisons were not adjusted for multiplicity.
@@ -314,6 +331,8 @@ tab_effect
 # answer; a causal interpretation requires the stated assumptions.
 
 # Analysis 7. Save tables and figures
+save_as_docx(tab_cess, path = "output/tables/s08_cessation.docx")
+
 # Optional: run these save commands only if you ran step 3b.
 # save_as_docx(ft_risk, path = "output/tables/s08_risk_comparison.docx")
 # ggsave("output/figures/s08_risk_comparison.png", p_risk,
