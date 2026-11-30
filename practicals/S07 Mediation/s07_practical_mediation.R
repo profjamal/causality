@@ -146,6 +146,8 @@ med <- mediate(fit_m, fit_y, treat = "stop_smoke", mediator = "abstinent",
                control.value = "Continued smoking", treat.value = "Stopped smoking",
                sims = 1000, cluster = dat$clinic)
 summary(med)
+# Quasi-Bayesian simulation CIs allow for clinic clustering.
+# These are different from the Wald CIs used for moderation comparisons.
 # Read ACME (average), ADE (average) and Total Effect in the output.
 
 # Check the total-association model without the mediator (path c)
