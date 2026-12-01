@@ -116,11 +116,9 @@ fit <- sem(mod, data = dat, ordered = "stop_smoke", estimator = "WLSMV",
            auto.cov.y = FALSE)
 lavInspect(fit, "converged")
 
-p_sem <- semPaths(fit, whatLabels = "hide", layout = "tree2", style = "lisrel",
-                  residuals = FALSE, intercepts = FALSE, thresholds = FALSE,
-                  exoCov = FALSE, nCharNodes = 0, sizeMan = 12, sizeMan2 = 5, sizeLat = 10,
-                  label.cex = 1.1, label.scale = FALSE, edge.label.cex = 1.1,
-                  edge.color = "black")
+# Basic command: semPaths(fit)
+p_sem <- semPaths(fit, whatLabels = "hide", nCharNodes = 0,
+                  residuals = FALSE, intercepts = FALSE, thresholds = FALSE)
 summary(fit, standardized = TRUE, fit.measures = TRUE, rsquare = TRUE)
 
 # 4c. Check convergence and model fit
@@ -134,11 +132,9 @@ tab_fit <- flextable(fit_res) %>%
 tab_fit
 
 # 4d. Present and interpret the loadings and structural paths
-p_std <- semPaths(fit, whatLabels = "std", layout = "tree2", style = "lisrel",
-                  residuals = FALSE, intercepts = FALSE, thresholds = FALSE,
-                  exoCov = FALSE, nCharNodes = 0, sizeMan = 12, sizeMan2 = 5, sizeLat = 10,
-                  label.cex = 1.1, label.scale = FALSE, edge.label.cex = 1.1,
-                  edge.color = "black")
+p_std <- semPaths(fit, whatLabels = "std", nCharNodes = 0,
+                  residuals = TRUE, intercepts = FALSE, thresholds = FALSE,
+                  exoVar = FALSE)
 res <- parameterEstimates(fit, standardized = TRUE) %>%
   filter(op %in% c("=~", "~")) %>%
   mutate(Path = paste(lhs, op, rhs),
@@ -166,6 +162,12 @@ tab_sem
 # Analysis 6. Conclusion: answer the question
 # Higher dependence was associated with __ cessation propensity, accounting for age and income.
 # Baseline data do not establish that reducing dependence would cause cessation.
+
+# Optional formatting: run before saving if larger labels are needed.
+# p_sem <- qgraph::qgraph(p_sem, vsize = 7, label.cex = 1,
+#                         edge.label.cex = 1, edge.color = "black")
+# p_std <- qgraph::qgraph(p_std, vsize = 7, label.cex = 1,
+#                         edge.label.cex = 1, edge.color = "black")
 
 # Analysis 7. Save tables and figures
 ft_desc <- as_flex_table(tab_desc) %>%
