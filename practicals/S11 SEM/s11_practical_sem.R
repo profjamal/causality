@@ -68,13 +68,13 @@ head(dat, 10)
 
 # Analysis 2. Structure and analysis plan
 # DAG: plan causal structure and adjustment. SEM: estimate the specified parameters.
-# dep is latent; age and income adjust cessation in this proposed model.
+# dep is the latent exposure; stop_smoke is the outcome.
 dag <- dagitty('dag {
-  dep [latent, pos="0,1"]
+  dep [exposure, latent, pos="0,1"]
   cigs_day [pos="-3,3"]
   urge [pos="0,3"]
   withdraw [pos="3,3"]
-  stop_smoke [pos="4,-1"]
+  stop_smoke [outcome, pos="4,-1"]
   pack_yr [pos="-3,-1"]
   age [pos="0,-3"]
   income_10k [pos="4,1"]
@@ -89,6 +89,9 @@ dag <- dagitty('dag {
   income_10k -> stop_smoke
 }')
 plot(dag)
+adjustmentSets(dag)
+# Minimal set: income_10k. Age is an additional outcome predictor.
+# Leave pack_yr out of the cessation equation.
 
 # Analysis 3. Descriptive analysis and presentation table
 tab_desc <- dat %>%
