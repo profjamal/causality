@@ -296,7 +296,7 @@ tab_paths
 # Do not subtract Model 2's probit coefficient from Model 1's as an indirect effect.
 
 
-# 4d. Check fit, then show the shared SEM structure ----
+# 4d. Check fit, then show the SEM estimates ----
 
 fm0 <- fitMeasures(fit0, c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr"))
 fm1 <- fitMeasures(fit1, c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr"))
@@ -315,10 +315,17 @@ tab_fit
 # Check convergence, plausible estimates, loadings and fit together.
 # Good fit supports model compatibility; it does not establish causality.
 
-# Both groups share this structure; their estimates are in the tables.
-p_sem <- semPaths(fit1, include = 1, whatLabels = "hide", nCharNodes = 0,
-                  residuals = TRUE, intercepts = FALSE, thresholds = FALSE,
-                  exoVar = FALSE, exoCov = FALSE)
+# Show standardised estimates for both asbestos groups.
+set.seed(8312)
+p_sem <- semPaths(fit1, whatLabels = "std", layout = "spring", ask = FALSE,
+                  nCharNodes = 0, residuals = TRUE, intercepts = FALSE,
+                  thresholds = FALSE, exoVar = FALSE, exoCov = FALSE,
+                  edge.color = "black", edge.label.cex = 0.5)
+
+# The plots follow the factor levels: No asbestos, then Yes asbestos.
+p_no <- p_sem[[1]]
+p_yes <- p_sem[[2]]
+
 
 
 # Analysis 5. Suggested methods and results ----
@@ -363,8 +370,11 @@ p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
 
 ggsave("output/figures/s12_structure.png", p_dag, width = 12, height = 8, dpi = 300)
 
-p_sem <- qgraph::qgraph(p_sem, filetype = "png",
-           filename = "output/figures/s12_sem_structure", width = 12, height = 8)
+p_no <- qgraph::qgraph(p_no, filetype = "png",
+          filename = "output/figures/s12_sem_no_asbestos", width = 12, height = 8)
+
+p_yes <- qgraph::qgraph(p_yes, filetype = "png",
+           filename = "output/figures/s12_sem_asbestos", width = 12, height = 8)
 
 # Summary: distinguish adjustment, mediation, moderation and measurement.
 # End of guided practical
