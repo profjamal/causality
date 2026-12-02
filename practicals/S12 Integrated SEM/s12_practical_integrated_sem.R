@@ -174,7 +174,8 @@ tab_total <- flextable(res0) %>%
   set_header_labels(b = "Probit coefficient", CI = "95% CI", p = "p-value") %>%
   colformat_double(j = "b", digits = 3) %>%
   autofit() %>%
-  set_table_properties(layout = "autofit", width = 1)
+  set_table_properties(layout = "autofit", width = 1) %>%
+  add_footer_lines("Mediator omitted. Adjusted for age, sex, baseline pack-years and annual income. Coefficients use the probit response scale.")
 tab_total
 # Negative b: higher cessation propensity is associated with lower cancer propensity.
 # These are probit associations, not ORs, risk differences or proven causal effects.
@@ -224,7 +225,8 @@ tab_paths <- flextable(res1) %>%
                     Std = "Standardised", p = "p-value") %>%
   colformat_double(j = c("b", "Std"), digits = 3) %>%
   autofit() %>%
-  set_table_properties(layout = "autofit", width = 1)
+  set_table_properties(layout = "autofit", width = 1) %>%
+  add_footer_lines("b and its CI are unstandardised; Std = Std.all. CIs use robust-SE Wald calculations. Ordered endogenous paths concern underlying response propensities.")
 tab_paths
 # Read stop_smoke -> abstinent, then abstinent -> lung_ca.
 # The stop_smoke -> lung_ca path now conditions on abstinence.
