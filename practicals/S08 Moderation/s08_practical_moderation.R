@@ -1,8 +1,12 @@
 # STAT 8311 | Session 8: Moderation and Interaction
 
-# SETUP
 
-# Setup 1. Set the working directory and create folders
+
+# SETUP ----
+
+
+# Setup 1. Set the working directory and create folders ----
+
 # Edit and run this line for your own practical folder:
 # setwd("~/STAT8311/S08 Moderation")
 getwd()
@@ -11,7 +15,9 @@ dir.create("output")
 dir.create("output/tables")
 dir.create("output/figures")
 
-# Setup 2. Install and load packages
+
+# Setup 2. Install and load packages ----
+
 # Install once if needed:
 # install.packages(c("dplyr", "labelled", "dagitty", "ggdag", "ggplot2",
 #                    "gtsummary", "flextable"))
@@ -23,27 +29,35 @@ library(flextable)
 library(ggdag)
 library(ggplot2)
 
-# Setup 3. Import the raw data: dat_ori
+
+# Setup 3. Import the raw data: dat_ori ----
+
 url <- paste0("https://raw.githubusercontent.com/profjamal/causality/main/",
               "data/smoking_cohort_demo.csv")
 dat_ori <- read.csv(url)
 # If data already in the folder: dat_ori <- read.csv("data/smoking_cohort.csv")
 
-# Setup 4. Select and rename variables: dat
+
+# Setup 4. Select and rename variables: dat ----
+
 # Use the complete cancer outcome to focus on interaction.
 dat <- dat_ori %>%
   dplyr::select(stop_smoke = cessation, lung_ca = lung_cancer_complete,
                 asbestos = asbestos_exposure, age, sex, pack_yr, income_pc)
 
-# Setup 5. Set variable labels, values and factor levels: dat
+
+# Setup 5. Set variable labels, values and factor levels: dat ----
+
 dat <- dat %>%
   mutate(
     stop_smoke = factor(stop_smoke, levels = c(0, 1),
                         labels = c("Continued smoking", "Stopped smoking")),
     lung_ca = factor(lung_ca, levels = c(0, 1), labels = c("No", "Yes")),
     sex = factor(sex, levels = c("female", "male"), labels = c("Female", "Male")),
-    asbestos = factor(asbestos, levels = c(0, 1), labels = c("No", "Yes"))
+    asbestos = factor(asbestos, levels = c(0, 1), labels = c("No", "Yes")),
+    income_1k = income_pc / 1000
   )
+
 
 var_label(dat) <- list(
   stop_smoke = "Baseline smoking status",
@@ -52,16 +66,21 @@ var_label(dat) <- list(
   age = "Age (years)",
   sex = "Sex",
   pack_yr = "Baseline pack-years",
-  income_pc = "Annual income (RM per person)"
+  income_pc = "Annual income (RM per person)",
+  income_1k = "Annual income (RM1,000 per person)"
 )
+
 
 
 head(dat, 10)
 
 
-# ANALYSIS
 
-# Analysis 1. Question and PICO-T
+# ANALYSIS ----
+
+
+# Analysis 1. Question and PICO-T ----
+
 # Causal question: Among people aged 30–65 with a smoking history in the teaching clinic
 # cohort, would baseline cessation, compared with continued smoking, reduce lung cancer
 # after year 1 through year 20; does the effect differ by prior asbestos exposure on the
@@ -77,13 +96,12 @@ head(dat, 10)
 # Moderation concerns a stronger or weaker effect at different moderator levels.
 # State the scale: this practical compares odds ratios.
 
-# Interaction may be numerical x numerical, categorical x categorical,
-# or numerical x categorical. The interaction model has the same structure.
-# Numerical predictors: report slopes at meaningful values or in each group.
-# Categorical predictors: report comparisons within the other variable's groups.
-# Here: cessation x asbestos are categorical; lung cancer is the binary outcome.
+# Interactions can involve numerical or categorical variables, or one of each.
+# Here both predictors are categorical; compare cessation ORs within asbestos groups.
 
-# Analysis 2. DAG and adjustment plan
+
+# Analysis 2. DAG and adjustment plan ----
+
 # Plan: describe the groups, fit the interaction model, then show the
 # cessation OR with each asbestos group as the reference.
 # C = age, sex, baseline pack-years and annual income per person.
@@ -127,8 +145,12 @@ dag_int <- dagitty('dag {
 plot(dag_int)
 # interaction represents stop_smoke × asbestos; the drawing does not prove it exists.
 
-# Analysis 3. Descriptive analysis and presentation table
-# 3a. Describe lung cancer in the comparison groups
+
+# Analysis 3. Descriptive analysis and presentation table ----
+
+
+# 3a. Describe lung cancer in the comparison groups ----
+
 # Descriptive check 1: overall comparison.
 tab_group <- dat %>%
   tbl_summary(
@@ -139,6 +161,7 @@ tab_group <- dat %>%
   add_p(test = lung_ca ~ "chisq.test.no.correct") %>%
   modify_caption("Lung cancer by baseline smoking group")
 tab_group
+
 # Percentages are within each smoking group; compare the Yes row.
 
 # Descriptive check 2: repeat the comparison within each asbestos group.
@@ -155,12 +178,12 @@ tab_cancer <- dat %>%
   ) %>%
   modify_caption("Lung cancer by smoking status, within each asbestos group")
 tab_cancer
-# Each column is one smoking–asbestos group; read the Yes row for cancer %.
-# These are unadjusted comparisons. Separate p-values do not test interaction.
-# Use the interaction model below to compare the effects between asbestos groups.
+# Read the Yes row for cancer %. These comparisons are unadjusted.
+# Use the regression interaction test to compare the adjusted ORs.
 
 
-# 3b. Optional illustration: see within-group differences more clearly
+# 3b. Optional illustration: see within-group differences more clearly ----
+
 # This extra table and plot are descriptive, not required for the interaction analysis.
 # You may skip this block and continue at 3c.
 risk <- dat %>%
@@ -168,14 +191,14 @@ risk <- dat %>%
   summarise(n = n(), cases = sum(lung_ca == "Yes"),
             cancer_pct = 100 * cases / n, .groups = "drop")
 
-comp <- dat %>%
+comp <- risk %>%
   group_by(asbestos) %>%
   summarise(
-    continued = 100 * mean(lung_ca[stop_smoke == "Continued smoking"] == "Yes"),
-    stopped = 100 * mean(lung_ca[stop_smoke == "Stopped smoking"] == "Yes"),
+    continued = cancer_pct[stop_smoke == "Continued smoking"],
+    stopped = cancer_pct[stop_smoke == "Stopped smoking"],
+    difference = continued - stopped,
     .groups = "drop"
-  ) %>%
-  mutate(difference = continued - stopped)
+  )
 
 ft_risk <- flextable(comp) %>%
   set_header_labels(asbestos = "Asbestos", continued = "Continued: cancer %",
@@ -195,14 +218,15 @@ p_risk <- ggplot(risk, aes(x = stop_smoke, y = cancer_pct, fill = stop_smoke)) +
   theme_minimal() +
   theme(legend.position = "none")
 p_risk
+
 # Compare the two bars WITHIN each panel, then compare those differences.
-# Similar cancer percentages among quitters do not mean similar cessation effects.
-# These are unadjusted risk differences; they do not test adjusted OR interaction.
-# The model below compares adjusted cessation ORs on the odds scale.
+# The differences are unadjusted percentage points, not adjusted OR interaction.
 
 # End of optional illustration
 
-# 3c. Describe baseline characteristics
+
+# 3c. Describe baseline characteristics ----
+
 # Mean (SD) for age and pack-years; median (Q1, Q3) for income; n (%) for categories.
 tab_desc <- dat %>%
   tbl_summary(
@@ -215,63 +239,57 @@ tab_desc <- dat %>%
   modify_caption("Baseline characteristics by previous asbestos exposure")
 tab_desc
 
-# Analysis 4. Analysis and interpretation
-# 4a. Fit the adjusted model with interaction
-fit <- glm(lung_ca ~ stop_smoke * asbestos + age + sex + pack_yr + income_pc,
+
+# Analysis 4. Analysis and interpretation ----
+
+
+# 4a. Fit the adjusted model with interaction ----
+
+fit <- glm(lung_ca ~ stop_smoke * asbestos + age + sex + pack_yr + income_1k,
            family = binomial(), data = dat)
 summary(fit)
+
 # * includes stop_smoke + asbestos + stop_smoke:asbestos.
 # Read the interaction row (with :) to assess whether the cessation ORs differ.
 # The stop_smoke coefficient alone describes the No-asbestos reference group.
 # A small interaction p-value supports different ORs; a large one is inconclusive.
 # Keep the interaction in both versions below to describe this model.
 
-# 4b. Show the cessation OR without asbestos
+
+# 4b. Show the cessation OR without asbestos ----
+
 # exponentiate = TRUE presents odds ratios instead of log-odds coefficients.
 tab_no <- tbl_regression(fit, exponentiate = TRUE, include = stop_smoke) %>%
   modify_caption("Cessation vs continued smoking: no asbestos exposure")
 tab_no
 
-# 4c. Show the cessation OR with asbestos
+
+# 4c. Show the cessation OR with asbestos ----
+
 # relevel() changes the reference; update() repeats the same model formula.
 fit_yes <- update(fit, data = dat %>%
                     mutate(asbestos = relevel(asbestos, ref = "Yes")))
 tab_yes <- tbl_regression(fit_yes, exponentiate = TRUE, include = stop_smoke) %>%
   modify_caption("Cessation vs continued smoking: asbestos exposure")
 tab_yes
-# Both fits use everyone and retain the interaction. Only the reference changes.
-# The change is inside update(), so dat keeps its original labels and levels.
-# Each OR compares stopped with continued smoking within that asbestos group.
-# OR < 1 means lower cancer odds; read each OR with its 95% CI.
-# Use the interaction test in 4a, not the two subgroup p-values, to compare ORs.
 
+# Both fits use everyone; only the asbestos reference changes. dat is unchanged.
+# Each OR compares stopped with continued smoking within that asbestos group.
+# OR < 1 means lower cancer odds. Read the CIs and the interaction test in 4a.
 
 
 # 4d. OPTIONAL: combine the findings into one presentation table ----
 
 # The tables above are sufficient for interpretation.
 # Skip this block and continue at Analysis 5 if you do not need a combined table.
-# This repeats the same model with income expressed per RM1,000.
+# Reuse the fitted model and the existing asbestos-Yes table.
+# Income was already expressed per RM1,000 during data preparation.
 
-dat <- dat %>%
-  mutate(income_1k = income_pc / 1000)
-var_label(dat$income_1k) <- "Annual income (RM1,000 per person)"
-
-fit_tab <- glm(
-  lung_ca ~ stop_smoke * asbestos + age + sex + pack_yr + income_1k,
-  family = binomial(), data = dat
-)
-
-fit_tab_yes <- update(
-  fit_tab,
-  data = dat %>% mutate(asbestos = relevel(asbestos, ref = "Yes"))
-)
-
-# Extract the estimates already prepared by gtsummary.
-x <- tbl_regression(fit_tab, exponentiate = TRUE)$table_body %>%
+# Extract the estimates prepared by gtsummary.
+x <- tbl_regression(fit, exponentiate = TRUE)$table_body %>%
   filter(!is.na(estimate))
 
-y <- tbl_regression(fit_tab_yes, exponentiate = TRUE)$table_body %>%
+y <- tab_yes$table_body %>%
   filter(variable == "stop_smoke", !is.na(estimate))
 
 res <- bind_rows(
@@ -309,7 +327,9 @@ tab_result
 
 # End of optional presentation table
 
-# Analysis 5. Suggested methods and results
+
+# Analysis 5. Suggested methods and results ----
+
 # Methods: Logistic regression included cessation, asbestos, their interaction,
 # and baseline age, sex, pack-years and annual income per person.
 # Repeating the model with the other asbestos reference gave its cessation OR.
@@ -317,13 +337,17 @@ tab_result
 # __ (95% CI __ to __) with asbestos; interaction p = __ from summary(fit).
 # Tables use profile-likelihood CIs; summary(fit) gives a Wald interaction test.
 
-# Analysis 6. Conclusion: answer the question
-# Conclusion (answer the question): The cessation–cancer association was
+
+# Analysis 6. Conclusion: answer the question ----
+
+# The cessation–cancer association was
 # [stronger / weaker / not clearly different] in those with prior asbestos exposure,
 # on the odds-ratio scale. Support this answer with both ORs, their CIs and
 # the interaction test; a causal interpretation requires the stated assumptions.
 
-# Analysis 7. Save tables and figures
+
+# Analysis 7. Save tables and figures ----
+
 # Optional: run these save commands only if you ran step 3b.
 # save_as_docx(ft_risk, path = "output/tables/s08_risk_comparison.docx")
 # ggsave("output/figures/s08_risk_comparison.png", p_risk,
@@ -332,6 +356,7 @@ tab_result
 save_as_docx(as_flex_table(tab_group), path = "output/tables/s08_groups.docx")
 save_as_docx(as_flex_table(tab_cancer), path = "output/tables/s08_cancer_groups.docx")
 save_as_docx(as_flex_table(tab_desc), path = "output/tables/s08_descriptive.docx")
+
 
 # Optional: save the combined table only if you ran step 4d.
 # save_as_docx(tab_result, path = "output/tables/s08_combined_results.docx")
@@ -359,4 +384,3 @@ ggsave("output/figures/s08_interaction_dag.png", p_int,
 
 # Summary: fit the interaction, show each group OR, and answer the question.
 # End of practical
-
