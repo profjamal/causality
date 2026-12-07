@@ -274,13 +274,15 @@ tab_yes <- tbl_regression(fit_yes, exponentiate = TRUE, include = stop_smoke) %>
 tab_yes
 
 # Both fits use everyone; only the asbestos reference changes. dat is unchanged.
-# Each OR compares stopped with continued smoking within that asbestos group.
-# OR < 1 means lower cancer odds. Read the CIs and the interaction test in 4a.
+# Tables 4b and 4c show the group-specific cessation ORs and 95% CIs.
+# Report these together with the interaction test from summary(fit) in 4a.
+# Significant ORs in both groups do not, by themselves, establish interaction.
 
 
 # 4d. OPTIONAL: combine the findings into one presentation table ----
 
-# The tables above are sufficient for interpretation.
+# Steps 4a-4c provide the estimates and interaction test needed for reporting.
+# This optional step only combines those findings into one presentation table.
 # Skip this block and continue at Analysis 5 if you do not need a combined table.
 # Reuse the fitted model and the existing asbestos-Yes table.
 # Income was already expressed per RM1,000 during data preparation.
