@@ -245,6 +245,70 @@ tab_yes
 # OR < 1 means lower cancer odds; read each OR with its 95% CI.
 # Use the interaction test in 4a, not the two subgroup p-values, to compare ORs.
 
+
+
+# 4d. OPTIONAL: combine the findings into one presentation table ----
+
+# The tables above are sufficient for interpretation.
+# Skip this block and continue at Analysis 5 if you do not need a combined table.
+# This repeats the same model with income expressed per RM1,000.
+
+dat <- dat %>%
+  mutate(income_1k = income_pc / 1000)
+var_label(dat$income_1k) <- "Annual income (RM1,000 per person)"
+
+fit_tab <- glm(
+  lung_ca ~ stop_smoke * asbestos + age + sex + pack_yr + income_1k,
+  family = binomial(), data = dat
+)
+
+fit_tab_yes <- update(
+  fit_tab,
+  data = dat %>% mutate(asbestos = relevel(asbestos, ref = "Yes"))
+)
+
+# Extract the estimates already prepared by gtsummary.
+x <- tbl_regression(fit_tab, exponentiate = TRUE)$table_body %>%
+  filter(!is.na(estimate))
+
+y <- tbl_regression(fit_tab_yes, exponentiate = TRUE)$table_body %>%
+  filter(variable == "stop_smoke", !is.na(estimate))
+
+res <- bind_rows(
+  filter(x, variable == "stop_smoke"),
+  y,
+  filter(x, variable == "stop_smoke:asbestos"),
+  filter(x, variable %in% c("age", "sex", "pack_yr", "income_1k"))
+)
+
+res <- res %>%
+  mutate(
+    Term = c("Cessation, asbestos No",
+             "Cessation, asbestos Yes",
+             "Interaction: ratio of ORs (Yes / No)",
+             "Age, per year", "Sex, male vs female",
+             "Pack-years, per pack-year", "Income, per RM 1,000"),
+    OR_CI = sprintf("%.2f (%.2f–%.2f)", estimate, conf.low, conf.high),
+    p = style_pvalue(p.value, digits = 2)
+  ) %>%
+  select(Term, OR_CI, p)
+
+# Display the combined table; highlight the interaction row.
+tab_result <- flextable(res) %>%
+  set_header_labels(OR_CI = "Adjusted OR (95% CI)", p = "p-value") %>%
+  bold(i = 3, part = "body") %>%
+  bg(i = 3, bg = "#FFF2CC", part = "body") %>%
+  autofit() %>%
+  set_table_properties(layout = "autofit", width = 1) %>%
+  add_footer_lines(c(
+    "Cessation compares stopped with continued smoking within each asbestos group.",
+    "The model includes both main effects and their interaction. The asbestos main-effect row is omitted here.",
+    "OR = odds ratio; CI = confidence interval. CIs: profile likelihood; p-values: Wald tests."
+  ))
+tab_result
+
+# End of optional presentation table
+
 # Analysis 5. Suggested methods and results
 # Methods: Logistic regression included cessation, asbestos, their interaction,
 # and baseline age, sex, pack-years and annual income per person.
@@ -268,6 +332,9 @@ tab_yes
 save_as_docx(as_flex_table(tab_group), path = "output/tables/s08_groups.docx")
 save_as_docx(as_flex_table(tab_cancer), path = "output/tables/s08_cancer_groups.docx")
 save_as_docx(as_flex_table(tab_desc), path = "output/tables/s08_descriptive.docx")
+
+# Optional: save the combined table only if you ran step 4d.
+# save_as_docx(tab_result, path = "output/tables/s08_combined_results.docx")
 
 # Convert the two regression tables and save them together to Word.
 save_as_docx(as_flex_table(tab_no), as_flex_table(tab_yes),
