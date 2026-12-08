@@ -2,13 +2,13 @@
 # Baseline cessation, sustained abstinence and later lung cancer.
 
 
-
 # SETUP ----
 
 
 # Setup 1. Set the working directory and create folders ----
 
 # setwd("~/STAT8311/S12 Integrated SEM")
+
 getwd()
 dir.create("data")
 dir.create("output")
@@ -21,6 +21,7 @@ dir.create("output/figures")
 # Install once if needed:
 # install.packages(c("dplyr", "labelled", "dagitty", "ggdag", "ggplot2",
 #                    "gtsummary", "flextable", "lavaan", "semPlot"))
+
 library(dplyr)
 library(labelled)
 library(dagitty)
@@ -37,12 +38,14 @@ library(semPlot)
 url <- paste0("https://raw.githubusercontent.com/profjamal/causality/main/",
               "data/smoking_cohort_demo.csv")
 dat_ori <- read.csv(url)
+
 # Offline alternative: dat_ori <- read.csv("data/smoking_cohort.csv")
 
 
 # Setup 4. Select and rename variables: dat ----
 
 # Use the complete cancer outcome for every participant.
+
 dat <- dat_ori %>%
   select(id, clinic = clinic_id, support = clinic_support,
          depriv = clinic_deprivation,
@@ -53,8 +56,11 @@ dat <- dat_ori %>%
          lung_ca = lung_cancer_complete)
 
 # Check missing values in every selected variable.
+
 colSums(is.na(dat))
+
 # If any are missing, decide how to handle them before analysis.
+
 
 # Setup 5. Set variable labels, values and factor levels: dat ----
 
@@ -90,11 +96,12 @@ var_label(dat) <- list(
 )
 
 head(dat, 10)
+
 # Recheck after recoding and creating variables.
+
 colSums(is.na(dat))
 
 table(dat$lung_ca, useNA = "ifany")
-
 
 
 # ANALYSIS ----
@@ -114,6 +121,7 @@ table(dat$lung_ca, useNA = "ifany")
 # Analysis 2. Structure and analysis plan ----
 
 # Working DAG: the final exercise considers an omitted common cause.
+
 dag <- dagitty('dag {
   stop_smoke [exposure, pos="1,0"]
   lung_ca [outcome, pos="7,0"]
@@ -147,6 +155,7 @@ dag <- dagitty('dag {
 plot(dag)
 
 adjustmentSets(dag)
+
 # Reassess adjustment for this exposure-outcome question, not dep -> cessation.
 # Asbestos is the grouping variable; a DAG alone does not show moderation.
 
@@ -234,6 +243,7 @@ tab_total
 # 4b. Test moderation: are the cessation-cancer paths equal? ----
 
 # c0 is the No-asbestos path; c1 is the Yes-asbestos path.
+
 test_mod <- lavTestWald(fit0, "c0 == c1")
 test_mod
 
@@ -321,6 +331,7 @@ tab_fit
 # Good fit supports model compatibility; it does not establish causality.
 
 # Show standardised estimates for both asbestos groups.
+
 set.seed(8312)
 p_sem <- semPaths(fit1, whatLabels = "std", layout = "spring", ask = FALSE,
                   nCharNodes = 0, residuals = TRUE, intercepts = FALSE,
@@ -328,9 +339,9 @@ p_sem <- semPaths(fit1, whatLabels = "std", layout = "spring", ask = FALSE,
                   edge.color = "black", edge.label.cex = 0.5)
 
 # The plots follow the factor levels: No asbestos, then Yes asbestos.
+
 p_no <- p_sem[[1]]
 p_yes <- p_sem[[2]]
-
 
 
 # Analysis 5. Suggested methods and results ----
@@ -383,7 +394,6 @@ p_yes <- qgraph::qgraph(p_yes, filetype = "png",
 
 # Summary: distinguish adjustment, mediation, moderation and measurement.
 # End of guided practical
-
 
 
 # Final exercise: challenge the causal conclusion ----
