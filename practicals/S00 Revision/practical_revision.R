@@ -34,6 +34,10 @@ dat <- dat_ori %>%
   select(id, age, sex, ex = exercise, smk = smoking,
          weight_kg = wt, height_cm = ht, sbp, dbp)
 
+# Check missing values in every selected variable.
+colSums(is.na(dat))
+# If any are missing, decide how to handle them before analysis.
+
 # Setup 5. Set variable labels, values and factor levels: dat
 dat <- dat %>%
   mutate(
@@ -66,6 +70,8 @@ var_label(dat) <- list(
 # BP status is a screening category.
 
 head(dat, 10)
+# Recheck after recoding and creating variables.
+colSums(is.na(dat))
 
 
 # ANALYSIS
