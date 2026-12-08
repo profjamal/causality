@@ -38,6 +38,10 @@ dat <- dat_ori %>%
          urge = morning_urgency, withdraw = withdrawal_score,
          age, pack_yr, income_pc)
 
+# Check missing values in every selected variable.
+colSums(is.na(dat))
+# If any are missing, decide how to handle them before analysis.
+
 # Setup 5. Set variable labels, values and factor levels: dat
 dat <- dat %>%
   mutate(stop_smoke = factor(stop_smoke, levels = c(0, 1),
@@ -54,6 +58,8 @@ var_label(dat) <- list(
   income_10k = "Annual income (RM10,000 per person)"
 )
 head(dat, 10)
+# Recheck after recoding and creating variables.
+colSums(is.na(dat))
 
 # ANALYSIS
 
