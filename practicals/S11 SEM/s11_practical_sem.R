@@ -87,7 +87,7 @@ colSums(is.na(dat))
 
 # Causal question: Would lower longstanding nicotine dependence increase cessation?
 # P: People aged 30–65 with a smoking history in the teaching cohort.
-# E: Longstanding nicotine dependence, represented by three baseline indicators.
+# I/E: Longstanding nicotine dependence, represented by three baseline indicators.
 # C: Lower versus higher dependence on the model scale.
 # O: Baseline smoking cessation.
 # T: Baseline visit; the indicators describe dependence before baseline cessation.
@@ -97,7 +97,8 @@ colSums(is.na(dat))
 # Analysis 2. Structure and analysis plan
 
 # DAG: plan causal structure and adjustment. SEM: estimate the specified parameters.
-# dep is the latent exposure; stop_smoke is the outcome.
+# X = dep (latent exposure); Y = stop_smoke; C = income_10k.
+# Age is an additional outcome predictor; keep its distinct role.
 
 dag <- dagitty('dag {
   dep [exposure, latent, pos="0,1"]
