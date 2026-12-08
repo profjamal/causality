@@ -52,6 +52,9 @@ dat <- dat_ori %>%
          abstinent = sustained_abstinence, asbestos = asbestos_exposure,
          lung_ca = lung_cancer_complete)
 
+# Check missing values in every selected variable.
+colSums(is.na(dat))
+# If any are missing, decide how to handle them before analysis.
 
 # Setup 5. Set variable labels, values and factor levels: dat ----
 
@@ -87,6 +90,8 @@ var_label(dat) <- list(
 )
 
 head(dat, 10)
+# Recheck after recoding and creating variables.
+colSums(is.na(dat))
 
 table(dat$lung_ca, useNA = "ifany")
 
