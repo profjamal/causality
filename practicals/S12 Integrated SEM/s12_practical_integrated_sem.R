@@ -120,6 +120,8 @@ table(dat$lung_ca, useNA = "ifany")
 
 # Analysis 2. Structure and analysis plan ----
 
+# X = stop_smoke; Y = lung_ca; M = abstinent; E = asbestos.
+# Other nodes keep their named roles; identify confounders from this DAG.
 # Working DAG: the final exercise considers an omitted common cause.
 
 dag <- dagitty('dag {
