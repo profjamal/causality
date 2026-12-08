@@ -127,6 +127,7 @@ colSums(is.na(dat))
 
 # Analysis 2. DAG and adjustment plan ----
 
+# X = stop_smoke; Y = lung_ca; R = obs (outcome observed).
 # C = age, sex, previous pack-years and annual income per person.
 # C is display shorthand; all named variables remain in the models.
 # Use individual nodes to check which members need adjustment.
