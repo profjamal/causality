@@ -128,6 +128,8 @@ colSums(is.na(dat))
 # Analysis 2. DAG and adjustment plan ----
 
 # C = age, sex, previous pack-years and annual income per person.
+# C is display shorthand; all named variables remain in the models.
+# Use individual nodes to check which members need adjustment.
 # obs = 1 means the outcome is observed. U is an unmeasured health-risk cause.
 
 dag <- dagitty('dag {
