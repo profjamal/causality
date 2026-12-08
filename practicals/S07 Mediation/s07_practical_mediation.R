@@ -1,19 +1,26 @@
 # STAT 8311 | Session 7: Mediation
 
+
 # SETUP
 
+
 # Setup 1. Set the working directory and create folders
+
 # Edit and run this line for your own practical folder:
 # setwd("~/STAT8311/S07 Mediation")
+
 getwd()
 dir.create("data")
 dir.create("output")
 dir.create("output/tables")
 dir.create("output/figures")
 
+
 # Setup 2. Install and load packages
+
 # Install once if needed:
 # install.packages(c("dplyr", "labelled", "dagitty", "ggdag", "ggplot2", "mediation", "gtsummary", "flextable"))
+
 library(dplyr)
 library(labelled)
 library(dagitty)
@@ -23,23 +30,32 @@ library(flextable)
 library(ggdag)
 library(ggplot2)
 
+
 # Setup 3. Import the raw data: dat_ori
+
 url <- paste0("https://raw.githubusercontent.com/profjamal/causality/main/",
               "data/smoking_cohort_demo.csv")
 dat_ori <- read.csv(url)
+
 # If data already in the folder: dat_ori <- read.csv("data/smoking_cohort.csv")
+
 head(dat_ori, 10)
 
+
 # Setup 4. Select and rename variables: dat
+
 # Use the complete cancer outcome to focus on mediation.
+
 dat <- dat_ori %>%
-  dplyr::select(stop_smoke = cessation, 
+  dplyr::select(stop_smoke = cessation,
                 abstinent = sustained_abstinence,
-                lung_ca = lung_cancer_complete, 
+                lung_ca = lung_cancer_complete,
                 asbestos = asbestos_exposure,
                 age, pack_yr, income_pc, clinic = clinic_id)
 
+
 # Setup 5. Set variable labels, values and factor levels: dat
+
 dat <- dat %>%
   mutate(
     stop_smoke = factor(stop_smoke, levels = c(0, 1),
@@ -63,7 +79,9 @@ head(dat, 10)
 
 # ANALYSIS
 
+
 # Analysis 1. Question and PICO-T
+
 # Causal question: Among people aged 30–65 with a smoking history in the teaching clinic
 # cohort, would baseline cessation, compared with continued smoking, reduce lung cancer
 # after year 1 through year 20; how much of that effect operates through sustained
@@ -78,7 +96,9 @@ head(dat, 10)
 #
 # Mediation separates total, indirect and direct effects under causal assumptions.
 
+
 # Analysis 2. DAG and adjustment plan
+
 # Fit TWO logistic models using the SAME participants:
 # Model 1: cessation and baseline factors predict sustained abstinence.
 # Model 2: cessation, abstinence and baseline factors predict cancer.
@@ -101,9 +121,14 @@ dag <- dagitty('dag {
 plot(dag)
 adjustmentSets(dag)  # Total effect: adjust for C.
 
+
 # Analysis 3. Descriptive analysis and presentation table
+
+
 # 3a. Describe the cohort and display the table
+
 # Mean (SD) for age and pack-years; median (Q1, Q3) for skewed income.
+
 tab <- dat %>%
   tbl_summary(
     by = stop_smoke,
@@ -118,54 +143,71 @@ tab <- dat %>%
                     c(asbestos, abstinent, lung_ca) ~ "chisq.test.no.correct")) %>%
   modify_caption("Participant characteristics and follow-up outcomes by baseline smoking status")
 tab
+
 # Group comparisons are descriptive; they do not select adjustment variables.
 
+
 # Analysis 4. Analysis and interpretation
+
+
 # 4a. Fit Model 1: predict the mediator (abstinence)
+
 # family = binomial() fits logistic regression for the binary mediator.
+
 fit_m <- glm(abstinent ~ stop_smoke + age + pack_yr + income_pc + asbestos,
              family = binomial(), data = dat)
 summary(fit_m)
+
 # Coefficients are log-odds; they are not the indirect effect.
 
 
 # 4b. Fit Model 2: predict the outcome (cancer)
+
 # Include abstinence as well as cessation and the baseline adjustment variables.
+
 fit_y <- glm(lung_ca ~ stop_smoke + abstinent + age + pack_yr + income_pc + asbestos,
              family = binomial(), data = dat)
 summary(fit_y)
+
 # The stop_smoke coefficient is adjusted for abstinence and baseline factors.
 # It is not the average direct risk difference reported below.
 
 
 # 4c. Combine the two models to estimate mediation
+
 # Compare the labelled Stopped smoking group with Continued smoking.
 # set.seed() makes the simulation reproducible; sims = 1000 sets the number of draws.
+
 set.seed(8311)
 med <- mediate(fit_m, fit_y, treat = "stop_smoke", mediator = "abstinent",
                control.value = "Continued smoking", treat.value = "Stopped smoking",
                sims = 1000, cluster = dat$clinic)
 summary(med)
+
 # Quasi-Bayesian simulation CIs allow for clinic clustering.
 # These are different from the Wald CIs used for moderation comparisons.
 # Read ACME (average), ADE (average) and Total Effect in the output.
 
 # Check the total-association model without the mediator (path c)
+
 fit_c <- glm(lung_ca ~ stop_smoke + age + pack_yr + income_pc + asbestos,
              family = binomial(), data = dat)
 summary(fit_c)
+
 # Do not compare c - c' with a * b: logistic coefficients do not decompose.
 
 # Decomposition check on the risk scale
+
 med$tau.coef                 # total
 med$z.avg + med$d.avg        # direct + indirect = total
 
 
 # 4d. Put the four effects into one table
+
 res <- data.frame(
-  Measure = c("Indirect (ACME), pp", 
+  Measure = c("Indirect (ACME), pp",
               "Direct (ADE), pp",
-              "Total, pp", 
+              "Total, pp",
               "Proportion mediated, %"),
   Estimate = c(med$d.avg, med$z.avg, med$tau.coef, med$n.avg),
   Lower = c(med$d.avg.ci[1], med$z.avg.ci[1], med$tau.ci[1], med$n.avg.ci[1]),
@@ -175,6 +217,7 @@ res[, 2:4] <- round(100 * res[, 2:4], 2)  # Risk differences: pp; proportion med
 res$`95% CI` <- paste(res$Lower, "to", res$Upper)
 
 # Display the results in the RStudio Viewer.
+
 tab_med <- flextable(res[, c("Measure", "Estimate", "95% CI")]) %>%
   colformat_double(digits = 2) %>%
   autofit()
@@ -206,18 +249,24 @@ tab_med
 # If an effect is uncertain, report its CI rather than removing the mediator.
 # If an estimate is unexpected, check coding, the exposure comparison and model specification.
 
+
 # Analysis 5. Suggested methods and results
+
 # Methods: Define exposure, mediator window, outcome, adjustment and the two models.
 # Results: Indirect effect = __ pp (95% CI __ to __); direct = __ pp (__ to __);
 # total = __ pp (__ to __); proportion mediated = __% (__ to __), if interpretable.
 
+
 # Analysis 6. Conclusion: answer the question
+
 # Conclusion (answer the question): The findings are [consistent with mediation /
 # inconclusive about mediation] through sustained abstinence, under the assumptions.
 # The estimated risk difference through this pathway was __ pp; it accounted for
 # __% of the total effect, if interpretable. State whether a direct effect remains.
 
+
 # Analysis 7. Save tables and figures
+
 ft_desc <- as_flex_table(tab) %>%
   fontsize(size = 10, part = "all") %>%
   width(j = 1, width = 1.6) %>%
