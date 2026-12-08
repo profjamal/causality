@@ -102,6 +102,7 @@ head(dat, 10)
 # Then combine their predictions to estimate indirect, direct and total effects.
 # Does stopping smoking at baseline reduce later lung cancer risk
 # through continuous abstinence during months 2–12?
+# X = stop_smoke; M = abstinent; Y = lung_ca.
 # C = age, baseline pack-years, income and prior asbestos exposure.
 # C is display shorthand; all named variables remain in the models.
 # Use individual nodes to check which members need adjustment.
