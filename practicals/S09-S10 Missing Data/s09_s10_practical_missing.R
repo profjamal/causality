@@ -51,6 +51,13 @@ dat <- dat_ori %>%
                 age, sex, pack_yr, income_pc,
                 asbestos = asbestos_exposure, clinic = clinic_id)
 
+# Check every selected variable before choosing how to handle missing data.
+nrow(dat)
+colSums(is.na(dat))
+md.pattern(dat, plot = FALSE)
+# Here the checks identify missing lung_ca only. In real data, any variable
+# may be incomplete. If others are missing, revise the plan before modelling.
+
 
 # Setup 5. Set variable labels, values and factor levels: dat ----
 
@@ -83,6 +90,8 @@ var_label(dat) <- list(
 
 
 head(dat, 10)
+# Check again: recoding unexpected values can introduce new NAs.
+colSums(is.na(dat))
 
 # obs: 1 = observed; 0 = missing. Missing cancer outcomes are not zero.
 
@@ -144,18 +153,11 @@ adjustmentSets(dag)
 
 # 3a. Count missing outcomes and compare observed with missing groups. ----
 
-# Perform descriptive checks before choosing a method.
-# Descriptive check 1: count missing values in every selected variable.
-nrow(dat)
-colSums(is.na(dat))
-md.pattern(dat, plot = FALSE)
-# In this supplied cohort, only lung_ca is incomplete.
-# If other analysis variables are missing, this exercise needs adaptation.
-
-# Descriptive check 2: count observed and missing cancer outcomes.
+# The setup checks identified which variables have missing values.
+# Descriptive check 1: count observed and missing cancer outcomes.
 table(dat$status)
 round(100 * mean(dat$obs == 0), 1)
-# Descriptive check 3: compare people with and without observed outcomes.
+# Descriptive check 2: compare people with and without observed outcomes.
 # Income is right-skewed, so use median (Q1, Q3).
 tab_desc <- tbl_summary(
   dat, by = status, include = c(stop_smoke, age, sex, pack_yr, income_pc),
