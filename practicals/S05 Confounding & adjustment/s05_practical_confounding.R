@@ -15,6 +15,8 @@
 
 # 2. Causal structure and adjustment plan ----
 
+# X = stop_smoke; Y = lung_ca; C = age, sex, pack_yr and income_pc.
+
 # Path of interest: stop_smoke -> lung_ca
 # Backdoor paths: stop_smoke <- age -> lung_ca
 #                 stop_smoke <- sex -> lung_ca
