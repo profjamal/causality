@@ -39,6 +39,10 @@ dat <- dat_ori %>%
                 asbestos = asbestos_exposure,
                 age, pack_yr, income_pc, clinic = clinic_id)
 
+# Check missing values in every selected variable.
+colSums(is.na(dat))
+# If any are missing, decide how to handle them before analysis.
+
 # Setup 5. Set variable labels, values and factor levels: dat
 dat <- dat %>%
   mutate(
@@ -59,6 +63,8 @@ var_label(dat) <- list(
 )
 
 head(dat, 10)
+# Recheck after recoding and creating variables.
+colSums(is.na(dat))
 
 
 # ANALYSIS
