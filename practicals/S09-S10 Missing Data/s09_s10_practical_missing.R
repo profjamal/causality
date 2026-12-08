@@ -1,8 +1,12 @@
 # STAT 8311 | Sessions 9 and 10: Missing Data
 
-# SETUP
 
-# Setup 1. Set the working directory and create folders
+
+# SETUP ----
+
+
+# Setup 1. Set the working directory and create folders ----
+
 # Edit and run this line for your own practical folder:
 # setwd("~/STAT8311/S09-S10 Missing Data")
 getwd()
@@ -11,7 +15,9 @@ dir.create("output")
 dir.create("output/tables")
 dir.create("output/figures")
 
-# Setup 2. Install and load packages
+
+# Setup 2. Install and load packages ----
+
 # Install once if needed:
 # install.packages(c("dplyr", "labelled", "ggplot2", "gtsummary", "flextable", "mice",
 #                    "writexl", "survey", "dagitty", "ggdag"))
@@ -26,13 +32,17 @@ library(survey)
 library(dagitty)
 library(ggdag)
 
-# Setup 3. Import the raw data: dat_ori
+
+# Setup 3. Import the raw data: dat_ori ----
+
 url <- paste0("https://raw.githubusercontent.com/profjamal/causality/main/",
               "data/smoking_cohort_demo.csv")
 dat_ori <- read.csv(url)
 # Offline: dat_ori <- read.csv("data/smoking_cohort.csv")
 
-# Setup 4. Select and rename variables: dat
+
+# Setup 4. Select and rename variables: dat ----
+
 # lung_ca: 0 = no cancer; 1 = cancer; NA = outcome not observed.
 # income_pc: annual household income / members, RM/person/year.
 # clinic identifies participants sharing a clinic.
@@ -41,7 +51,9 @@ dat <- dat_ori %>%
                 age, sex, pack_yr, income_pc,
                 asbestos = asbestos_exposure, clinic = clinic_id)
 
-# Setup 5. Set variable labels, values and factor levels: dat
+
+# Setup 5. Set variable labels, values and factor levels: dat ----
+
 dat <- dat %>%
   mutate(
     stop_smoke = factor(stop_smoke, levels = c(0, 1),
@@ -49,8 +61,11 @@ dat <- dat %>%
     lung_ca = factor(lung_ca, levels = c(0, 1), labels = c("No", "Yes")),
     sex = factor(sex, levels = c("female", "male"), labels = c("Female", "Male")),
     asbestos = factor(asbestos, levels = c(0, 1), labels = c("No", "Yes")),
-    clinic = factor(clinic)
+    clinic = factor(clinic),
+    obs = ifelse(is.na(lung_ca), 0, 1),
+    status = factor(obs, levels = c(1, 0), labels = c("Observed", "Missing"))
   )
+
 var_label(dat) <- list(
   stop_smoke = "Baseline smoking status",
   lung_ca = "Later lung cancer",
@@ -58,26 +73,26 @@ var_label(dat) <- list(
   sex = "Sex",
   pack_yr = "Baseline pack-years",
   income_pc = "Annual income (RM per person)",
-  asbestos = "Previous asbestos exposure"
+  asbestos = "Previous asbestos exposure",
+  clinic = "Clinic ID", obs = "Outcome observed",
+  status = "Outcome observation status"
 )
 
 # Do not select lung_cancer_complete or unmeasured_health_risk.
 # Researchers would not have these hidden values in an actual study.
 
+
 head(dat, 10)
 
-dat$obs <- ifelse(is.na(dat$lung_ca), 0, 1)
-# obs: 1 = observed; 0 = missing. It is not the cancer outcome.
-# Missing outcomes are not zero and must not be recoded as no cancer.
-dat$status <- factor(dat$obs, levels = c(1, 0),
-                     labels = c("Observed", "Missing"))
-
-var_label(dat) <- list(obs = "Outcome observed", status = "Outcome observation status")
+# obs: 1 = observed; 0 = missing. Missing cancer outcomes are not zero.
 
 
-# ANALYSIS
 
-# Analysis 1. Question and PICO-T
+# ANALYSIS ----
+
+
+# Analysis 1. Question and PICO-T ----
+
 # Causal question: Among people aged 30–65 with a smoking history in the teaching clinic
 # cohort, would baseline cessation, compared with continued smoking, reduce lung cancer
 # after year 1 through year 20?
@@ -94,7 +109,9 @@ var_label(dat) <- list(obs = "Outcome observed", status = "Outcome observation s
 # MCAR, MAR and MNAR describe missingness assumptions; data alone cannot prove MAR.
 # Compare complete cases, observation weighting and multiple imputation.
 
-# Analysis 2. DAG and adjustment plan
+
+# Analysis 2. DAG and adjustment plan ----
+
 # C = age, sex, previous pack-years and annual income per person.
 # obs = 1 means the outcome is observed. U is an unmeasured health-risk cause.
 dag <- dagitty('dag {
@@ -121,8 +138,12 @@ adjustmentSets(dag)
 # adjusted cancer model using complete cases, observation weights and imputation.
 # Inspect imputation diagnostics before comparing ORs and CIs across methods.
 
-# Analysis 3. Descriptive analysis and presentation table
-# 3a. Count missing outcomes and compare observed with missing groups.
+
+# Analysis 3. Descriptive analysis and presentation table ----
+
+
+# 3a. Count missing outcomes and compare observed with missing groups. ----
+
 # Perform descriptive checks before choosing a method.
 # Descriptive check 1: count missing values in every selected variable.
 nrow(dat)
@@ -130,77 +151,93 @@ colSums(is.na(dat))
 md.pattern(dat, plot = FALSE)
 # In this supplied cohort, only lung_ca is incomplete.
 # If other analysis variables are missing, this exercise needs adaptation.
-stopifnot(!anyNA(dat[c("stop_smoke", "age", "sex", "pack_yr", "income_pc",
-                     "asbestos", "clinic")]))
 
 # Descriptive check 2: count observed and missing cancer outcomes.
-table(dat$obs)
+table(dat$status)
 round(100 * mean(dat$obs == 0), 1)
 # Descriptive check 3: compare people with and without observed outcomes.
 # Income is right-skewed, so use median (Q1, Q3).
-desc <- tbl_summary(
+tab_desc <- tbl_summary(
   dat, by = status, include = c(stop_smoke, age, sex, pack_yr, income_pc),
   statistic = list(all_continuous() ~ "{mean} ({sd})",
                    income_pc ~ "{median} ({p25}, {p75})")
-)
-desc
+) %>%
+  modify_caption("Characteristics by outcome observation status")
+tab_desc
+
+
 miss <- dat %>%
   group_by(stop_smoke) %>%
   summarise(n = n(), missing = sum(obs == 0),
             missing_pct = 100 * mean(obs == 0), .groups = "drop")
 miss
+
 p1 <- ggplot(miss, aes(x = stop_smoke, y = missing_pct)) +
   geom_col(fill = "steelblue") +
   labs(x = "Baseline smoking status", y = "Cancer outcomes missing (%)") +
   theme_minimal()
 p1
-# Consider the mechanism and causal implications
-# MCAR: missingness is unrelated to observed and unseen information.
-# MAR: after using observed information, missingness does not depend on
-# the unseen outcome. This is a working assumption, not a test result.
-# MNAR: missingness still depends on the unseen outcome after conditioning
-# on the observed information used to explain it.
-# Differences in desc/miss can challenge simple MCAR explanations.
-# These checks cannot distinguish MAR from MNAR or prove a mechanism.
-# The generator uses a hidden health-risk cause of cancer AND observation.
-# Our measured variables therefore do not guarantee MAR in this cohort.
-# Selecting observed cases can change the population and induce selection bias.
-# Discuss: what reasons for missing outcomes would you collect in a real study?
+# MCAR: missingness is independent of observed and unseen information.
+# MAR: given observed predictors, missingness is independent of the unseen outcome.
+# MNAR: dependence on unseen information remains after using observed predictors.
+# These descriptive checks cannot establish MAR or distinguish MAR from MNAR.
+# U affects cancer and observation in this cohort, so measured predictors may
+# not fully explain missingness. Discuss reasons for missing outcomes.
 
-# Analysis 4. Analysis and interpretation
-# 4a. Method 1: fit the outcome model in complete cases
+
+# Analysis 4. Analysis and interpretation ----
+
+
+# 4a. Method 1: fit the outcome model in complete cases ----
+
 dat_cc <- dat %>% filter(obs == 1)
 nrow(dat_cc)
 # Compare nrow(dat) and nrow(dat_cc): how many outcomes are unavailable?
-# ids = ~clinic keeps people from the same clinic together for uncertainty.
-# weights = ~1 gives equal weight to each observed participant.
-des.dat_cc <- svydesign(ids = ~clinic, weights = ~1, data = dat_cc)
-fit.dat_cc <- svyglm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
-                 family = quasibinomial(), design = des.dat_cc)
-# Complete cases are easy to analyse but may be selected and less precise.
-# Complete-case validity does not always require MCAR; it depends on the model
-# and selection process. Do not assume it is unbiased here.
+# survey allows for shared clinics; ~1 gives equal participant weights.
+des_cc <- svydesign(ids = ~clinic, weights = ~1, data = dat_cc)
+fit_cc <- svyglm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
+                 family = quasibinomial(), design = des_cc)
 
-# 4b. Method 2: model observation, calculate weights and fit the weighted model
+summary(fit_cc)
+
+t_cc <- tbl_regression(fit_cc, exponentiate = TRUE, include = stop_smoke,
+                       show_single_row = stop_smoke) %>%
+  modify_caption("Complete cases: cessation vs continued smoking")
+t_cc
+# Read the OR and CI. Complete-case validity depends on the selection process;
+# it does not always require MCAR, and it is not guaranteed here.
+
+
+# 4b. Method 2: model observation, calculate weights and fit the weighted model ----
+
 # Model observation using information available for ALL participants.
 # Do not include lung_ca, which is missing for the very people being modelled.
-fit.obs <- glm(obs ~ stop_smoke + age + sex + pack_yr + income_pc + clinic,
+fit_obs <- glm(obs ~ stop_smoke + age + sex + pack_yr + income_pc + clinic,
                family = binomial(), data = dat)
-dat$pr_obs <- predict(fit.obs, type = "response")
+dat$pr_obs <- predict(fit_obs, type = "response")
 summary(dat$pr_obs)
 dat$wt <- 1 / dat$pr_obs
-dat_cc <- dat %>% filter(obs == 1)
+dat_cc$wt <- dat$wt[dat$obs == 1]
 summary(dat_cc$wt)
 # People less likely to have an observed outcome receive greater weight.
 # Very low observation probabilities and large weights can cause instability.
-des.wt <- svydesign(ids = ~clinic, weights = ~wt, data = dat_cc)
-fit.wt <- svyglm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
-                 family = quasibinomial(), design = des.wt)
-# This uses observation weights, not exposure propensity weights.
-# quasibinomial avoids a fractional-weight binomial warning.
-# svyglm supplies uncertainty allowing for clinic clustering.
+des_wt <- svydesign(ids = ~clinic, weights = ~wt, data = dat_cc)
+fit_wt <- svyglm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
+                 family = quasibinomial(), design = des_wt)
 
-# 4c. Method 3: impute, fit the same model in each dataset and pool
+summary(fit_wt)
+
+t_wt <- tbl_regression(fit_wt, exponentiate = TRUE, include = stop_smoke,
+                       show_single_row = stop_smoke) %>%
+  modify_caption("Observation weighting: cessation vs continued smoking")
+t_wt
+# These are observation weights, not exposure propensity weights.
+# Validity needs adequate observation probabilities and a suitable observation model.
+# quasibinomial avoids the fractional-weight binomial warning.
+
+
+# 4c. Method 3: impute, fit the same model in each dataset and pool ----
+
 # Include the analysis variables and measured auxiliary predictors.
 # clinic is a factor, allowing different imputation intercepts by clinic.
 # Exclude obs/status: obs=0 identifies exactly the people whose outcome is NA.
@@ -213,58 +250,76 @@ imp <- mice(dat_mi, m = 20, maxit = 10, seed = 8310, printFlag = FALSE)
 imp$method
 imp$loggedEvents
 # Inspect any logged events; they may indicate collinearity or fitting problems.
-# Fit the same clinic-aware model in each completed dataset.
-# The loop repeats these commands for imputations 1 to 20.
-fits <- list()
-for (i in 1:20) {
-  dat_imp <- complete(imp, i)
-  des.mi <- svydesign(ids = ~clinic, weights = ~1, data = dat_imp)
-  fits[[i]] <- svyglm(
-    lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
-    family = quasibinomial(), design = des.mi
-  )
-}
-fit.mi <- as.mira(fits)
-pooled <- pool(fit.mi)
-summary(pooled, conf.int = TRUE, exponentiate = TRUE)
-# Fit the SAME outcome model in all 20 datasets.
-# Pool model coefficients and uncertainty, not the completed datasets or ORs.
-# Twenty imputations are for class. Check stability and adequacy in real work.
-
-# 4d. Inspect imputation behaviour and display the three estimates
-# Use mice's own diagnostic plot; no separate helper script is needed.
+# Inspect diagnostics before proceeding.
 p2 <- plot(imp, layout = c(2, 1))
 p2
-# Look for chains mixing without persistent drift or separation.
-# These are diagnostic summaries of factor codes, not cancer-risk estimates.
-# A short trace and no logged events do not prove a valid imputation model or MAR.
-# Only one variable is incomplete here, so there is no multivariable feedback loop.
+# Look for mixing without persistent drift or separation.
+# These summaries use factor codes, not cancer-risk estimates.
+# Only lung_ca is incomplete, so there is no multivariable feedback loop.
+# A good trace or no logged events does not establish MAR or model validity.
 
-# Show cessation only; all models still include the same baseline covariates.
-t1 <- tbl_regression(fit.dat_cc, exponentiate = TRUE, include = stop_smoke, show_single_row = stop_smoke,
-  label = list(stop_smoke ~ "Cessation vs continued smoking"))
-t2 <- tbl_regression(fit.wt, exponentiate = TRUE, include = stop_smoke, show_single_row = stop_smoke,
-  label = list(stop_smoke ~ "Cessation vs continued smoking"))
-t3 <- tbl_regression(fit.mi, exponentiate = TRUE, include = stop_smoke, show_single_row = stop_smoke,
-  label = list(stop_smoke ~ "Cessation vs continued smoking"),
-  tidy_fun = pool_and_tidy_mice)
-tab <- tbl_stack(list(t1, t2, t3), group_header = c(
-  "Complete cases", "Observation weighted", "Multiple imputation"))
-tab
-# Read each OR and 95% CI. An OR is not a risk ratio.
-# Similar results do not prove MAR or adequate confounding control.
-# Do not choose the method giving the smallest p-value or desired result.
+# Fit the same outcome model in each imputed dataset.
+fits <- list()
+for (i in seq_len(imp$m)) {
+  dat_imp <- complete(imp, i)
+  des_mi <- svydesign(ids = ~clinic, weights = ~1, data = dat_imp)
+  fits[[i]] <- svyglm(
+    lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
+    family = quasibinomial(), design = des_mi
+  )
+}
 
-# Compare effect size, CI and participants used, not just statistical significance.
-# CI includes 1: uncertainty about the association, not proof of no association.
-# Agreement between methods does not prove MAR or remove unmeasured bias.
+# Pool the coefficients and uncertainty, not the datasets or ORs.
+fit_mi <- as.mira(fits)
+pooled <- pool(fit_mi)
+summary(pooled, conf.int = TRUE, exponentiate = TRUE)
 
-# Review low observation probabilities, extreme weights and imputation warnings.
-# Choose a method using the design, missingness reasons and plausible assumptions.
-# If MAR is doubtful, acknowledge that limitation and plan a justified sensitivity
-# analysis in real work; no optional advanced analysis is required here.
 
-# Analysis 5. Suggested methods and results
+t_mi <- tbl_regression(fit_mi, exponentiate = TRUE, include = stop_smoke,
+                       show_single_row = stop_smoke) %>%
+  modify_caption("Multiple imputation: cessation vs continued smoking")
+t_mi
+# gtsummary pools the imputation results automatically.
+# Twenty imputations are for class; check adequacy and stability in real work.
+
+
+# 4d. Interpret the three methods ----
+
+# Compare the ORs, CIs and numbers analysed, not just p-values.
+# An OR is not a risk ratio; a CI including 1 is not proof of no association.
+# Similar estimates do not establish MAR or remove unmeasured confounding.
+# Choose a method using the design, missingness reasons and diagnostic checks.
+# If MAR is doubtful, state that limitation in the conclusion.
+
+
+# 4e. OPTIONAL: combine the three tables for presentation ----
+
+# The three tables above are sufficient for interpretation. Skip to Analysis 5
+# if you do not need one combined table. No models are refitted here.
+res <- bind_rows(t_cc$table_body, t_wt$table_body, t_mi$table_body) %>%
+  filter(!is.na(estimate)) %>%
+  mutate(Method = c("Complete cases", "Observation weighted", "Multiple imputation"),
+         N = c(nrow(dat_cc), nrow(dat_cc), nrow(dat)),
+         OR_CI = sprintf("%.2f (%.2f–%.2f)", estimate, conf.low, conf.high),
+         p = style_pvalue(p.value, digits = 2)) %>%
+  select(Method, N, OR_CI, p)
+
+tab_compare <- flextable(res) %>%
+  set_header_labels(N = "Analysed n", OR_CI = "Adjusted OR (95% CI)", p = "p-value") %>%
+  autofit() %>%
+  set_table_properties(layout = "autofit", width = 1) %>%
+  add_footer_lines(c(
+    "Cessation vs continued smoking. All models adjust for age, sex, pack-years and annual income.",
+    "Uncertainty allows for shared clinics; MI uses Rubin pooling. Its n includes imputed cancer outcomes.",
+    "OR = odds ratio; CI = confidence interval."
+  ))
+tab_compare
+
+# End of optional presentation table
+
+
+# Analysis 5. Suggested methods and results ----
+
 # Methods: Describe the missing variable, number/percentage missing and reasons.
 # Explain the working missingness assumption and the information supporting it.
 # State the analysis, observation and imputation predictors; report diagnostics.
@@ -273,29 +328,43 @@ tab
 # Weighted OR = __ (95% CI __ to __).
 # MI OR = __ (95% CI __ to __).
 
-# Analysis 6. Conclusion: answer the question
+
+# Analysis 6. Conclusion: answer the question ----
+
 # Conclusion (answer the question): Accounting for missing outcomes using __,
 # cessation was associated with __ cancer odds compared with continued smoking.
 # The results were [consistent with a protective effect / inconclusive], under __
 # assumptions. Explain how missingness affects confidence in this causal answer.
-# MI may retain more information with useful predictors and plausible MAR.
-# Weighting may be useful when observation can be modelled with adequate overlap.
-# Neither method guarantees removal of bias from unobserved causes.
-# Consider plausible MNAR assumptions in a real study; no extra analysis is
-# required for this practical. Never use hidden simulation truth to fill NAs.
+# Neither imputation nor weighting guarantees removal of unmeasured bias.
+# Never use hidden simulation truth to fill missing outcomes.
 
-# Analysis 7. Save tables and figures
-ft1 <- as_flex_table(desc)
-ft2 <- as_flex_table(tab) %>%
+
+# Analysis 7. Save tables and figures ----
+
+ft_desc <- as_flex_table(tab_desc) %>%
   set_table_properties(layout = "autofit", width = 1)
-save_as_docx("Characteristics by outcome observation" = ft1,
-             "Three approaches to missing cancer outcomes" = ft2,
+ft_cc <- as_flex_table(t_cc) %>%
+  set_table_properties(layout = "autofit", width = 1)
+ft_wt <- as_flex_table(t_wt) %>%
+  set_table_properties(layout = "autofit", width = 1)
+ft_mi <- as_flex_table(t_mi) %>%
+  set_table_properties(layout = "autofit", width = 1)
+save_as_docx("Characteristics by outcome observation" = ft_desc,
+             "Complete cases" = ft_cc, "Observation weighted" = ft_wt,
+             "Multiple imputation" = ft_mi,
              path = "output/tables/s09_s10_results.docx")
-write_xlsx(list(models = as_tibble(tab), missingness = miss),
+
+# Optional: save the combined table only if you ran step 4e.
+# save_as_docx(tab_compare, path = "output/tables/s09_s10_comparison.docx")
+
+write_xlsx(list(complete_cases = as_tibble(t_cc),
+                observation_weighted = as_tibble(t_wt),
+                multiple_imputation = as_tibble(t_mi), missingness = miss),
            "output/tables/s09_s10_results.xlsx")
-capture.output(summary(fit.obs), file = "output/s09_s10_observation_model.txt")
-capture.output(summary(fit.dat_cc), file = "output/s09_s10_complete_case.txt")
-capture.output(summary(fit.wt), file = "output/s09_s10_weighted.txt")
+
+capture.output(summary(fit_obs), file = "output/s09_s10_observation_model.txt")
+capture.output(summary(fit_cc), file = "output/s09_s10_complete_case.txt")
+capture.output(summary(fit_wt), file = "output/s09_s10_weighted.txt")
 capture.output(summary(imp), file = "output/s09_s10_imputation.txt")
 capture.output(summary(pooled, conf.int = TRUE, exponentiate = TRUE),
                file = "output/s09_s10_pooled.txt")
