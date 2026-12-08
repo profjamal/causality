@@ -38,9 +38,6 @@ dat_ori <- read.csv(url)
 
 # Offline: replace the line above with dat_ori <- read.csv("data/healthstatus.csv")
 
-glimpse(dat_ori)
-
-
 # Setup 4. Select and rename variables: dat
 
 dat <- dat_ori %>%
