@@ -106,6 +106,8 @@ head(dat, 10)
 # Plan: describe the groups, fit the interaction model, then show the
 # cessation OR with each asbestos group as the reference.
 # C = age, sex, baseline pack-years and annual income per person.
+# C is display shorthand; all named variables remain in the models.
+# Use individual nodes to check which members need adjustment.
 
 # Structure A: ordinary causal DAG - identify adjustment with this diagram.
 
