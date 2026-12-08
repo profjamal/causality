@@ -106,6 +106,7 @@ head(dat, 10)
 # then compare equally adjusted models using original and recorded exposure.
 # Identify the measurement structure
 # How does inaccurate recording of cessation change its association with cancer?
+# X = stop_smoke; X* = smoke_rec (recorded exposure); Y = lung_ca.
 # C groups the same baseline factors used in Session 5.
 # smoke_rec is a MEASUREMENT of stop_smoke, not a mediator.
 
