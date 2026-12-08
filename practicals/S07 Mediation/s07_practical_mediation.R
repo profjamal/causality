@@ -39,9 +39,6 @@ dat_ori <- read.csv(url)
 
 # If data already in the folder: dat_ori <- read.csv("data/smoking_cohort.csv")
 
-head(dat_ori, 10)
-
-
 # Setup 4. Select and rename variables: dat
 
 # Use the complete cancer outcome to focus on mediation.
@@ -106,6 +103,8 @@ head(dat, 10)
 # Does stopping smoking at baseline reduce later lung cancer risk
 # through continuous abstinence during months 2–12?
 # C = age, baseline pack-years, income and prior asbestos exposure.
+# C is display shorthand; all named variables remain in the models.
+# Use individual nodes to check which members need adjustment.
 
 dag <- dagitty('dag {
   stop_smoke [exposure, pos="0,0"]
