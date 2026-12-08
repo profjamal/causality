@@ -47,7 +47,7 @@ dir.create("output/figures")
 
 # Install once if needed:
 # install.packages(c("dplyr", "labelled", "dagitty", "ggdag", "ggplot2",
-#                    "gtsummary", "survey", "flextable"))
+#                    "gtsummary", "flextable"))
 
 library(dplyr)
 library(labelled)
@@ -55,7 +55,6 @@ library(dagitty)
 library(ggdag)
 library(ggplot2)
 library(gtsummary)
-library(survey)
 library(flextable)
 
 
@@ -75,7 +74,7 @@ dat_ori <- read.csv(url)
 
 dat <- dat_ori %>%
   select(stop_smoke = cessation, lung_ca = lung_cancer_complete,
-         age, sex, pack_yr, income_pc, clinic = clinic_id)
+         age, sex, pack_yr, income_pc)
 
 
 # Setup 5. Set variable labels, values and factor levels: dat ----
@@ -94,8 +93,7 @@ var_label(dat) <- list(
   age = "Age (years)",
   sex = "Sex",
   pack_yr = "Baseline pack-years",
-  income_pc = "Annual income (RM per person)",
-  clinic = "Clinic ID"
+  income_pc = "Annual income (RM per person)"
 )
 
 head(dat, 10)
@@ -177,16 +175,10 @@ p1
 
 # 6. Fit and interpret two models ----
 
-# Participants share clinics. This design accounts for that in the CIs.
-# Equal weights (~1) retain the same contribution for each participant.
-
-des <- svydesign(ids = ~clinic, weights = ~1, data = dat)
-
-
 # 6a. Model 1: crude association ----
 
-fit0 <- svyglm(lung_ca ~ stop_smoke,
-               family = quasibinomial(), design = des)
+fit0 <- glm(lung_ca ~ stop_smoke,
+            family = binomial(), data = dat)
 summary(fit0)
 
 t0 <- tbl_regression(fit0, exponentiate = TRUE,
@@ -200,8 +192,8 @@ t0
 
 # 6b. Model 2: association after baseline adjustment ----
 
-fit1 <- svyglm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
-               family = quasibinomial(), design = des)
+fit1 <- glm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
+            family = binomial(), data = dat)
 summary(fit1)
 
 t1 <- tbl_regression(fit1, exponentiate = TRUE,
@@ -229,8 +221,8 @@ tab
 # 7. Report the findings and answer the question ----
 
 # Methods: A working DAG guided adjustment for baseline age, sex, pack-years
-# and annual income per person. Crude and adjusted logistic models used the
-# same cohort; confidence intervals allowed for participants sharing clinics.
+# and annual income per person. Crude and adjusted logistic regression
+# compared the same participants. Report ORs with 95% CIs.
 # Results: Crude OR = __ (95% CI __ to __); adjusted OR = __ (95% CI __ to __).
 # Conclusion: After baseline adjustment, cessation was associated with __
 # lung-cancer odds compared with continued smoking over the stated period.
@@ -244,7 +236,7 @@ ft_desc <- as_flex_table(desc) %>%
 ft_tab <- as_flex_table(tab) %>%
   add_footer_lines(c(
     "Stopped versus continued smoking. Adjusted for age, sex, baseline pack-years and annual income per person.",
-    "CIs allow for participants sharing clinics; adjustment may remain incomplete."
+    "OR = odds ratio; CI = confidence interval. Adjustment may remain incomplete."
   )) %>%
   set_table_properties(layout = "autofit", width = 1)
 
