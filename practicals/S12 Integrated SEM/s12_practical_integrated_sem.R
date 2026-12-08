@@ -167,7 +167,27 @@ adjustmentSets(dag)
 # Analysis 3. Descriptive analysis and presentation tables ----
 
 
-# 3a. Describe the cohort ----
+# 3a. Assess missing data before analysis ----
+
+miss <- data.frame(
+  Variable = names(dat),
+  Missing = colSums(is.na(dat)),
+  Percent = round(100 * colMeans(is.na(dat)), 2)
+)
+tab_miss <- flextable(miss) %>% autofit()
+tab_miss
+
+# Total participants, then participants with any missing selected value.
+
+nrow(dat)
+sum(!complete.cases(dat))
+
+# Here all selected variables are complete: no imputation is needed.
+# If missing values are found, review their pattern and likely reasons,
+# then justify a suitable method before fitting the SEM. Do not assume MAR.
+
+
+# 3b. Describe the cohort ----
 
 tab_desc <- dat %>%
   tbl_summary(by = stop_smoke,
@@ -180,7 +200,7 @@ tab_desc <- dat %>%
 tab_desc
 
 
-# 3b. Compare cancer within asbestos groups ----
+# 3c. Compare cancer within asbestos groups ----
 
 tab_ca <- dat %>%
   tbl_strata(strata = asbestos,
@@ -213,6 +233,7 @@ fit0 <- sem(mod0, data = dat, group = "asbestos", group.equal = "loadings",
             ordered = c("stop_smoke", "lung_ca"), estimator = "WLSMV",
             auto.cov.y = FALSE)
 lavInspect(fit0, "converged")
+lavInspect(fit0, "nobs")
 summary(fit0, standardized = TRUE, fit.measures = TRUE)
 
 # group fits No and Yes asbestos together. group.equal keeps loadings equal.
@@ -282,6 +303,7 @@ fit1 <- sem(mod1, data = dat, group = "asbestos", group.equal = "loadings",
             ordered = c("stop_smoke", "abstinent", "lung_ca"),
             estimator = "WLSMV", auto.cov.y = FALSE)
 lavInspect(fit1, "converged")
+lavInspect(fit1, "nobs")
 summary(fit1, standardized = TRUE, fit.measures = TRUE)
 
 
@@ -346,6 +368,8 @@ p_yes <- p_sem[[2]]
 
 # Analysis 5. Suggested methods and results ----
 
+# Missing data: Report missing counts/percentages and affected participants.
+# All selected values are complete here; no imputation or missing-data exclusion.
 # Methods: Describe complete outcomes, DAG, indicators, adjustment, WLSMV,
 # asbestos groups and the equal-loading assumption. Describe the Wald test.
 # Results: Report fit, group-specific cessation-cancer estimates, the path-
@@ -362,6 +386,8 @@ p_yes <- p_sem[[2]]
 
 
 # Analysis 7. Save tables and figures ----
+
+save_as_docx(tab_miss, path = "output/tables/s12_missing_data.docx")
 
 ft_desc <- as_flex_table(tab_desc) %>%
   fontsize(size = 10, part = "all") %>%
