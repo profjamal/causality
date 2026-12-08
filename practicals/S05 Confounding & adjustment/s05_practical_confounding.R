@@ -1,13 +1,40 @@
-# STAT 8311 | Session 5: Confounding and Adjustment
+# Confounding and adjustment
 
 
-# SETUP
+# 1. Causal question and PICO-T ----
+
+# Among people aged 30-65 with a smoking history, would baseline cessation,
+# compared with continued smoking, reduce lung cancer after year 1 through year 20?
+# P: People aged 30-65 with a smoking history in the cohort.
+# I/E: Baseline cessation (seven-day abstinence at the baseline visit).
+# C: Continued smoking at baseline.
+# O: Lung cancer.
+# T: After year 1 through year 20.
+# Cessation is an observed exposure, not a randomly assigned programme.
 
 
-# Setup 1. Set the working directory and create folders
+# 2. Causal structure and adjustment plan ----
 
-# Edit and run this line for your own practical folder:
-# setwd("~/STAT8311/S05 Confounding & adjustment")
+# Path of interest: stop_smoke -> lung_ca
+# Backdoor paths: stop_smoke <- age -> lung_ca
+#                 stop_smoke <- sex -> lung_ca
+#                 stop_smoke <- pack_yr -> lung_ca
+#                 stop_smoke <- income_pc -> lung_ca
+# Adjust for the four baseline factors to block these proposed paths.
+# This is a working causal structure, not proof that all causes are measured.
+
+# Plan: describe the cohort, fit a crude model, then fit an adjusted model
+# using the same participants. Present ORs and CIs, and answer the question.
+
+
+# 3. Setup ----
+
+
+# Setup 1. Set the working directory and create folders ----
+
+# Create an analysis folder and save this R file there.
+# Edit and run the working-directory command:
+# setwd("~/confounding-analysis")
 
 getwd()
 dir.create("data")
@@ -16,50 +43,42 @@ dir.create("output/tables")
 dir.create("output/figures")
 
 
-# Setup 2. Install and load packages
+# Setup 2. Install and load packages ----
 
 # Install once if needed:
-# install.packages(c("dplyr", "labelled", "ggplot2", "dagitty", "ggdag", "gtsummary",
-#                    "survey", "flextable", "writexl"))
+# install.packages(c("dplyr", "labelled", "dagitty", "ggdag", "ggplot2",
+#                    "gtsummary", "survey", "flextable"))
 
 library(dplyr)
 library(labelled)
-library(ggplot2)
-library(flextable)
 library(dagitty)
 library(ggdag)
+library(ggplot2)
 library(gtsummary)
 library(survey)
+library(flextable)
 
 
-# Setup 3. Import the raw data: dat_ori
+# Setup 3. Import the raw data: dat_ori ----
 
-url <- paste0(
-  "https://raw.githubusercontent.com/profjamal/causality/main/",
-  "data/smoking_cohort_demo.csv"
-)
+url <- paste0("https://raw.githubusercontent.com/profjamal/causality/main/",
+              "data/smoking_cohort_demo.csv")
 dat_ori <- read.csv(url)
 
-# Offline: dat_ori <- read.csv("data/smoking_cohort.csv")
-
-head(dat_ori, 10)
+# Offline alternative: dat_ori <- read.csv("data/smoking_cohort.csv")
 
 
-# Setup 4. Select and rename variables: dat
 
-# stop_smoke: seven-day abstinence at baseline (1) vs smoking (0).
-# Later relapse or quitting can occur.
-# lung_ca: cancer after year 1 through year 20 (0 = no, 1 = yes).
-# pack_yr = previous pack-years; income_pc = annual income per capita (RM/person/year).
-# Use the complete synthetic outcome to focus this lesson on adjustment.
-# Missing outcomes and complete-case selection are covered separately.
+# Setup 4. Select and rename variables: dat ----
+
+# Use the complete cancer outcome for this adjustment example.
 
 dat <- dat_ori %>%
-  dplyr::select(stop_smoke = cessation, lung_ca = lung_cancer_complete,
-                age, sex, pack_yr, income_pc, clinic = clinic_id)
+  select(stop_smoke = cessation, lung_ca = lung_cancer_complete,
+         age, sex, pack_yr, income_pc, clinic = clinic_id)
 
 
-# Setup 5. Set variable labels, values and factor levels: dat
+# Setup 5. Set variable labels, values and factor levels: dat ----
 
 dat <- dat %>%
   mutate(
@@ -68,101 +87,84 @@ dat <- dat %>%
     lung_ca = factor(lung_ca, levels = c(0, 1), labels = c("No", "Yes")),
     sex = factor(sex, levels = c("female", "male"), labels = c("Female", "Male"))
   )
+
 var_label(dat) <- list(
   stop_smoke = "Baseline smoking status",
   lung_ca = "Later lung cancer",
   age = "Age (years)",
   sex = "Sex",
   pack_yr = "Baseline pack-years",
-  income_pc = "Annual income (RM per person)"
+  income_pc = "Annual income (RM per person)",
+  clinic = "Clinic ID"
 )
-
-# pack_yr = cumulative smoking before baseline, in pack-years.
-# income_pc = annual household income / household members, RM/person/year.
-
 
 head(dat, 10)
+nrow(dat)
 
 
-# ANALYSIS
-
-
-# Analysis 1. Question and PICO-T
-
-# Causal question: Among people aged 30–65 with a smoking history in the teaching clinic
-# cohort, would baseline cessation, compared with continued smoking, reduce lung cancer
-# after year 1 through year 20?
-# Analysis question: What does adjustment for baseline common causes change
-# about the estimated cessation–cancer association?
-# PICO-T (I/E is the exposure; no cessation programme is assigned).
-# P: People aged 30–65 with a smoking history in the teaching clinic cohort.
-# I/E: Baseline cessation (seven-day abstinence at the baseline visit).
-# C: Continued smoking at baseline.
-# O: Lung cancer.
-# T: Cancer after year 1 through year 20.
-#
-# Compare cessation with continued smoking for later lung cancer.
-# Confounders are common causes; choose adjustment from causal reasoning.
-# A change in an OR after adjustment does not by itself prove confounding.
-
-
-# Analysis 2. DAG and adjustment plan
-
-# Describe both groups, then compare crude and adjusted models on the same people.
-# Identify the adjustment set
-# How is baseline cessation associated with later lung-cancer risk?
-# C groups age, sex, previous pack-years and annual income per capita.
-# These are possible baseline common causes, selected BEFORE the analysis.
+# 4. Draw the DAG and confirm adjustment ----
 
 dag <- dagitty('dag {
-  stop_smoke [exposure, pos="0,0"]
-  lung_ca [outcome, pos="4,0"]
-  C [pos="2,2"]
-  C -> stop_smoke
-  C -> lung_ca
+  stop_smoke [exposure, pos="-3,0"]
+  lung_ca [outcome, pos="3,0"]
+  age [pos="-1,2"]
+  sex [pos="1,2"]
+  pack_yr [pos="-1,-2"]
+  income_pc [pos="1,-2"]
+  age -> stop_smoke
+  age -> lung_ca
+  sex -> stop_smoke
+  sex -> lung_ca
+  pack_yr -> stop_smoke
+  pack_yr -> lung_ca
+  income_pc -> stop_smoke
+  income_pc -> lung_ca
   stop_smoke -> lung_ca
 }')
-plot(dag)
+
+p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
+  geom_dag_label(aes(label = name), fill = "white", size = 4) +
+  theme_dag() +
+  scale_x_continuous(expand = expansion(mult = 0.2)) +
+  scale_y_continuous(expand = expansion(mult = 0.15))
+p_dag
+
 adjustmentSets(dag)
 
-# The backdoor path stop_smoke <- C -> lung_ca requires adjustment for C.
-# Do not automatically adjust for variables occurring after exposure;
-# some may be mediators. Mediation is examined in Session 7.
-# A collider has two arrows pointing into it, e.g. stop_smoke -> S <- lung_ca.
-# Selecting or adjusting for S may create bias; do not control every variable.
-# This is a simplified working DAG, not proof that all confounders are measured.
+# Under this DAG, the set is age, sex, pack_yr and income_pc.
+# Omitting one leaves its backdoor path open in this specified structure.
 
 
-# Analysis 3. Descriptive analysis and presentation table
+# 5. Describe the data ----
 
 
-# 3a. Descriptive check 1: count cancer outcomes in each smoking group.
+# 5a. Compare cancer outcomes within each smoking group ----
 
 table(dat$stop_smoke, dat$lung_ca)
+round(100 * prop.table(table(dat$stop_smoke, dat$lung_ca), 1), 1)
 
-# Counts alone do not compare risk when group sizes differ.
-
-round(100 * prop.table(table(dat$stop_smoke, dat$lung_ca), margin = 1), 1)
-
-# Row percentages: read the Yes (cancer) column within each smoking group.
+# Read the Yes column: the percentage with cancer in each smoking group.
+# These are unadjusted comparisons.
 
 
-# 3b. Descriptive check 2: compare baseline factors between the smoking groups.
+# 5b. Present baseline characteristics ----
 
-# Income is right-skewed, so use median (Q1, Q3).
+# Use mean (SD) for age and pack-years, and median (Q1, Q3) for skewed income.
 
-desc <- tbl_summary(
-  dat, by = stop_smoke, include = c(age, sex, pack_yr, income_pc),
-  statistic = list(all_continuous() ~ "{mean} ({sd})",
-                   income_pc ~ "{median} ({p25}, {p75})")
-)
+desc <- dat %>%
+  tbl_summary(
+    by = stop_smoke, include = c(age, sex, pack_yr, income_pc),
+    statistic = list(all_continuous() ~ "{mean} ({sd})",
+                     income_pc ~ "{median} ({p25}, {p75})")
+  ) %>%
+  modify_caption("Baseline characteristics by smoking status")
 desc
 
-# Describe the differences. Do not select confounders using table p-values.
-# A common cause may need adjustment even when its group difference is small.
+# Baseline differences describe the groups. Use the DAG to choose adjustment,
+# rather than selecting variables using table p-values.
 
 
-# 3c. Descriptive check 3: view previous smoking history in both groups.
+# 5c. View previous smoking history in both groups ----
 
 p1 <- ggplot(dat, aes(x = stop_smoke, y = pack_yr)) +
   geom_boxplot(fill = "lightblue") +
@@ -170,125 +172,92 @@ p1 <- ggplot(dat, aes(x = stop_smoke, y = pack_yr)) +
   theme_minimal()
 p1
 
-# Overlapping boxes do not establish comparability on all confounders.
+# Similar or overlapping boxes do not establish that confounding is absent.
 
 
-# Analysis 4. Analysis and interpretation
+# 6. Fit and interpret two models ----
 
-
-# 4a. Fit TWO outcome models on the same participants
-
-# Identify clinics once; use the same participants in both models.
+# Participants share clinics. This design accounts for that in the CIs.
+# Equal weights (~1) retain the same contribution for each participant.
 
 des <- svydesign(ids = ~clinic, weights = ~1, data = dat)
 
-# Model 1: estimate the crude association.
 
-fit0 <- svyglm(lung_ca ~ stop_smoke, family = quasibinomial(), design = des)
+# 6a. Model 1: crude association ----
 
-# Model 2: estimate the association after baseline adjustment.
+fit0 <- svyglm(lung_ca ~ stop_smoke,
+               family = quasibinomial(), design = des)
+summary(fit0)
+
+t0 <- tbl_regression(fit0, exponentiate = TRUE,
+                     include = stop_smoke, show_single_row = stop_smoke) %>%
+  modify_caption("Stopped versus continued smoking: crude model")
+t0
+
+# exponentiate = TRUE presents odds ratios, rather than log-odds coefficients.
+# OR < 1 means lower cancer odds in the stopped-smoking group.
+
+
+# 6b. Model 2: association after baseline adjustment ----
 
 fit1 <- svyglm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
-            family = quasibinomial(), design = des)
+               family = quasibinomial(), design = des)
 summary(fit1)
 
-# Both outcomes are binary, so we use logistic regression.
-# The printed coefficients are log odds; the next table shows odds ratios.
-# The adjustment variables follow the working DAG, not stepwise selection.
-# Keep adjustment focused on the justified baseline variables.
+t1 <- tbl_regression(fit1, exponentiate = TRUE,
+                     include = stop_smoke, show_single_row = stop_smoke) %>%
+  modify_caption("Stopped versus continued smoking: adjusted model")
+t1
+
+# Interpret this OR among people with the same modelled baseline factors.
+# CI excludes 1: evidence of an association under the fitted model.
+# CI includes 1: uncertainty remains; it is not proof of no effect.
 
 
-# 4b. Present crude and adjusted ORs using gtsummary
+# 6c. Present the crude and adjusted comparisons together ----
 
-# svyglm accounts for participants sharing clinics.
-# gtsummary reads the ORs and clinic-adjusted CIs directly from each model.
-
-t0 <- tbl_regression(fit0, exponentiate = TRUE, include = stop_smoke, show_single_row = stop_smoke,
-                     label = list(stop_smoke ~ "Cessation vs continued smoking"))
-t1 <- tbl_regression(fit1, exponentiate = TRUE, include = stop_smoke, show_single_row = stop_smoke,
-                     label = list(stop_smoke ~ "Cessation vs continued smoking"))
-
-# Combine each OR and CI, then place the models side by side.
-
-t0 <- t0 %>%
-  modify_column_merge(pattern = "{estimate} ({conf.low}, {conf.high})") %>%
-  modify_header(estimate = "**OR (95% CI)**")
-t1 <- t1 %>%
-  modify_column_merge(pattern = "{estimate} ({conf.low}, {conf.high})") %>%
-  modify_header(estimate = "**OR (95% CI)**")
-tab <- tbl_merge(list(t0, t1),
-                 tab_spanner = c("**Crude**", "**Adjusted**")) %>%
-  modify_header(label = "**Exposure**")
+tab <- tbl_merge(list(t0, t1), tab_spanner = c("**Crude**", "**Adjusted**")) %>%
+  modify_header(label = "**Exposure**") %>%
+  modify_caption("Cessation versus continued smoking: crude and adjusted models")
 tab
 
-# Read each OR and its 95% CI. Null = 1; OR < 1 means lower ODDS of cancer.
-# The adjusted OR accounts for age, sex, previous pack-years and annual income per capita.
-# It is a conditional OR, not a risk ratio or a standardized population effect.
-# ORs can change after adjustment because of non-collapsibility as well as
-# confounding. Do not use a percentage-change rule as proof of confounding.
-# Both summary(fit1) and the table use clinic-adjusted uncertainty.
-
-# Compare the crude and adjusted OR, their CIs and the covariates included.
-# CI excludes 1: evidence of an association under the fitted model.
-# CI includes 1: the direction and size remain uncertain; not proof of no effect.
-# Keep an association's size separate from its statistical significance.
-
-# Retain justified confounders even when their own p-values are large.
-# Check whether both smoking groups cover comparable baseline covariate values.
-# Do not remove variables solely to obtain a desired p-value.
+# Use the adjusted estimate for the planned baseline-adjusted comparison.
+# An OR is not a risk ratio. A change in the OR does not prove confounding.
+# Keep the adjustment variables chosen from the DAG, regardless of their p-values.
 
 
-# Analysis 5. Suggested methods and results
+# 7. Report the findings and answer the question ----
 
-# Methods: We selected baseline age, sex, previous pack-years and annual income per capita using
-# a working causal DAG. We fitted crude and adjusted logistic models to the
-# same complete synthetic cohort, with CIs allowing for clinic clustering.
-# Results: Crude OR = __ (95% CI __ to __).
-# Adjusted OR = __ (95% CI __ to __).
-
-
-# Analysis 6. Conclusion: answer the question
-
-# Conclusion (answer the question): After baseline adjustment, cessation was
-# associated with __ cancer odds compared with continued smoking.
-# This is [consistent with a protective effect / inconclusive about benefit],
-# under the causal assumptions; adjustment alone does not establish causation.
-# Do not say that adjustment or a small p-value proves causation.
-# Remaining confounding, selection, measurement, overlap and model fit matter.
-# The synthetic data include omitted causes: this is a teaching adjustment set.
-# Clinic-clustered CIs address dependence, not confounding bias.
+# Methods: A working DAG guided adjustment for baseline age, sex, pack-years
+# and annual income per person. Crude and adjusted logistic models used the
+# same cohort; confidence intervals allowed for participants sharing clinics.
+# Results: Crude OR = __ (95% CI __ to __); adjusted OR = __ (95% CI __ to __).
+# Conclusion: After baseline adjustment, cessation was associated with __
+# lung-cancer odds compared with continued smoking over the stated period.
+# This answers the question cautiously: adjustment alone does not prove causation.
 
 
-# Analysis 7. Save tables and figures
+# 8. Save the displayed tables and figures ----
 
-# gtsummary already supplies the table labels, estimates and CIs.
-# as_flex_table() converts the table; save_as_docx() saves it to Word.
-
-ft1 <- as_flex_table(desc)
-ft2 <- as_flex_table(tab) %>%
+ft_desc <- as_flex_table(desc) %>%
   set_table_properties(layout = "autofit", width = 1)
-save_as_docx("Baseline characteristics" = ft1,
-             "Crude and adjusted cessation associations" = ft2,
-             path = "output/tables/s05_results.docx")
+ft_tab <- as_flex_table(tab) %>%
+  add_footer_lines(c(
+    "Stopped versus continued smoking. Adjusted for age, sex, baseline pack-years and annual income per person.",
+    "CIs allow for participants sharing clinics; adjustment may remain incomplete."
+  )) %>%
+  set_table_properties(layout = "autofit", width = 1)
 
-# Save the displayed regression table to Excel too.
+save_as_docx("Baseline characteristics" = ft_desc,
+             "Crude and adjusted comparisons" = ft_tab,
+             path = "output/tables/confounding_results.docx")
 
-writexl::write_xlsx(as_tibble(tab), "output/tables/s05_results.xlsx")
-capture.output(summary(fit0), file = "output/s05_crude_model.txt")
-capture.output(summary(fit1), file = "output/s05_adjusted_model.txt")
+capture.output(summary(fit0), file = "output/confounding_crude_model.txt")
+capture.output(summary(fit1), file = "output/confounding_adjusted_model.txt")
 
-# Open output/tables/s05_results.docx. Rerunning updates the Word tables.
-# The displayed regression table is also saved in output/tables/s05_results.xlsx.
-
-ggsave("output/figures/s05_pack_years.png", p1,
+ggsave("output/figures/confounding_pack_years.png", p1,
        width = 6, height = 4, dpi = 300)
-
-ggsave("output/figures/s05_dag.png",
-       plot = ggdag(dag, node = FALSE, text = FALSE) +
-         geom_dag_label(aes(label = name), fill = "white", size = 4) +
-         theme_dag() +
-         scale_x_continuous(expand = expansion(mult = 0.2)) +
-         scale_y_continuous(expand = expansion(mult = 0.15)),
+ggsave("output/figures/confounding_dag.png", p_dag,
        width = 7, height = 5, dpi = 300)
 
-# End of practical
+# End of analysis
