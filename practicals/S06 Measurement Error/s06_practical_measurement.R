@@ -42,9 +42,6 @@ dat_ori <- read.csv(url)
 
 # Offline: dat_ori <- read.csv("data/smoking_cohort.csv")
 
-head(dat_ori, 10)
-
-
 # Setup 4. Select and rename variables: dat
 
 # stop_smoke: seven-day abstinence at baseline (1) vs smoking (0).
