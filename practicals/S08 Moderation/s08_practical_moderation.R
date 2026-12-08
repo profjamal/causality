@@ -1,7 +1,6 @@
 # STAT 8311 | Session 8: Moderation and Interaction
 
 
-
 # SETUP ----
 
 
@@ -9,6 +8,7 @@
 
 # Edit and run this line for your own practical folder:
 # setwd("~/STAT8311/S08 Moderation")
+
 getwd()
 dir.create("data")
 dir.create("output")
@@ -21,6 +21,7 @@ dir.create("output/figures")
 # Install once if needed:
 # install.packages(c("dplyr", "labelled", "dagitty", "ggdag", "ggplot2",
 #                    "gtsummary", "flextable"))
+
 library(dplyr)
 library(labelled)
 library(dagitty)
@@ -35,12 +36,14 @@ library(ggplot2)
 url <- paste0("https://raw.githubusercontent.com/profjamal/causality/main/",
               "data/smoking_cohort_demo.csv")
 dat_ori <- read.csv(url)
+
 # If data already in the folder: dat_ori <- read.csv("data/smoking_cohort.csv")
 
 
 # Setup 4. Select and rename variables: dat ----
 
 # Use the complete cancer outcome to focus on interaction.
+
 dat <- dat_ori %>%
   dplyr::select(stop_smoke = cessation, lung_ca = lung_cancer_complete,
                 asbestos = asbestos_exposure, age, sex, pack_yr, income_pc)
@@ -71,9 +74,7 @@ var_label(dat) <- list(
 )
 
 
-
 head(dat, 10)
-
 
 
 # ANALYSIS ----
@@ -107,6 +108,7 @@ head(dat, 10)
 # C = age, sex, baseline pack-years and annual income per person.
 
 # Structure A: ordinary causal DAG - identify adjustment with this diagram.
+
 dag <- dagitty('dag {
   stop_smoke [exposure, pos="0,2"]
   lung_ca [outcome, pos="5,0"]
@@ -120,6 +122,7 @@ dag <- dagitty('dag {
 }')
 plot(dag)
 adjustmentSets(dag)
+
 # Adjust for C; include asbestos and its interaction to estimate group effects.
 # Do not adjust for subsequent abstinence or smoking in this total-association model.
 
@@ -127,6 +130,7 @@ adjustmentSets(dag)
 # It is calculated from the two variables, not an additional confounder.
 # Use Structure A for adjustmentSets(); test interaction in the regression.
 # Published proposal: https://doi.org/10.1093/ije/dyac126
+
 dag_int <- dagitty('dag {
   stop_smoke [exposure, pos="0,2"]
   lung_ca [outcome, pos="5,0"]
@@ -143,6 +147,7 @@ dag_int <- dagitty('dag {
   C -> lung_ca
 }')
 plot(dag_int)
+
 # interaction represents stop_smoke × asbestos; the drawing does not prove it exists.
 
 
@@ -152,6 +157,7 @@ plot(dag_int)
 # 3a. Describe lung cancer in the comparison groups ----
 
 # Descriptive check 1: overall comparison.
+
 tab_group <- dat %>%
   tbl_summary(
     by = stop_smoke, include = lung_ca,
@@ -165,6 +171,7 @@ tab_group
 # Percentages are within each smoking group; compare the Yes row.
 
 # Descriptive check 2: repeat the comparison within each asbestos group.
+
 tab_cancer <- dat %>%
   tbl_strata(
     strata = asbestos, .header = "**Asbestos: {strata}**",
@@ -178,6 +185,7 @@ tab_cancer <- dat %>%
   ) %>%
   modify_caption("Lung cancer by smoking status, within each asbestos group")
 tab_cancer
+
 # Read the Yes row for cancer %. These comparisons are unadjusted.
 # Use the regression interaction test to compare the adjusted ORs.
 
@@ -186,6 +194,7 @@ tab_cancer
 
 # This extra table and plot are descriptive, not required for the interaction analysis.
 # You may skip this block and continue at 3c.
+
 risk <- dat %>%
   group_by(asbestos, stop_smoke) %>%
   summarise(n = n(), cases = sum(lung_ca == "Yes"),
@@ -228,6 +237,7 @@ p_risk
 # 3c. Describe baseline characteristics ----
 
 # Mean (SD) for age and pack-years; median (Q1, Q3) for income; n (%) for categories.
+
 tab_desc <- dat %>%
   tbl_summary(
     by = asbestos,
@@ -259,6 +269,7 @@ summary(fit)
 # 4b. Show the cessation OR without asbestos ----
 
 # exponentiate = TRUE presents odds ratios instead of log-odds coefficients.
+
 tab_no <- tbl_regression(fit, exponentiate = TRUE, include = stop_smoke) %>%
   modify_caption("Cessation vs continued smoking: no asbestos exposure")
 tab_no
@@ -267,6 +278,7 @@ tab_no
 # 4c. Show the cessation OR with asbestos ----
 
 # relevel() changes the reference; update() repeats the same model formula.
+
 fit_yes <- update(fit, data = dat %>%
                     mutate(asbestos = relevel(asbestos, ref = "Yes")))
 tab_yes <- tbl_regression(fit_yes, exponentiate = TRUE, include = stop_smoke) %>%
@@ -288,6 +300,7 @@ tab_yes
 # Income was already expressed per RM1,000 during data preparation.
 
 # Extract the estimates prepared by gtsummary.
+
 x <- tbl_regression(fit, exponentiate = TRUE)$table_body %>%
   filter(!is.na(estimate))
 
@@ -314,6 +327,7 @@ res <- res %>%
   select(Term, OR_CI, p)
 
 # Display the combined table; highlight the interaction row.
+
 tab_result <- flextable(res) %>%
   set_header_labels(OR_CI = "Adjusted OR (95% CI)", p = "p-value") %>%
   bold(i = 3, part = "body") %>%
@@ -364,6 +378,7 @@ save_as_docx(as_flex_table(tab_desc), path = "output/tables/s08_descriptive.docx
 # save_as_docx(tab_result, path = "output/tables/s08_combined_results.docx")
 
 # Convert the two regression tables and save them together to Word.
+
 save_as_docx(as_flex_table(tab_no), as_flex_table(tab_yes),
              path = "output/tables/s08_results.docx")
 
