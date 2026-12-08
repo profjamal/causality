@@ -105,6 +105,7 @@ head(dat, 10)
 
 # Plan: describe the groups, fit the interaction model, then show the
 # cessation OR with each asbestos group as the reference.
+# X = stop_smoke; E = asbestos; Y = lung_ca.
 # C = age, sex, baseline pack-years and annual income per person.
 # C is display shorthand; all named variables remain in the models.
 # Use individual nodes to check which members need adjustment.
