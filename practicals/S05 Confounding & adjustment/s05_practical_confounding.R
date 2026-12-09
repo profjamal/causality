@@ -198,10 +198,14 @@ fit1 <- glm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
             family = binomial(), data = dat)
 summary(fit1)
 
-t1 <- tbl_regression(fit1, exponentiate = TRUE,
-                     include = stop_smoke, show_single_row = stop_smoke) %>%
-  modify_caption("Stopped versus continued smoking: adjusted model")
-t1
+tab_adj <- tbl_regression(fit1, exponentiate = TRUE) %>%
+  modify_fmt_fun(c(estimate, conf.low, conf.high) ~ label_style_number(digits = 6),
+                 rows = variable == "income_pc") %>%
+  modify_caption("Adjusted lung-cancer model: all predictors")
+tab_adj
+
+# Income is per RM1; extra decimals prevent its OR and CI rounding to 1.00.
+# Covariate ORs are model associations, not separate causal effects.
 
 # Interpret this OR among people with the same modelled baseline factors.
 # CI excludes 1: evidence of an association under the fitted model.
@@ -209,6 +213,11 @@ t1
 
 
 # 6c. Present the crude and adjusted comparisons together ----
+
+# Select cessation for this compact comparison; the full model is shown above.
+
+t1 <- tbl_regression(fit1, exponentiate = TRUE,
+                     include = stop_smoke, show_single_row = stop_smoke)
 
 tab <- tbl_merge(list(t0, t1), tab_spanner = c("**Crude**", "**Adjusted**")) %>%
   modify_header(label = "**Exposure**") %>%
@@ -235,6 +244,8 @@ tab
 
 ft_desc <- as_flex_table(desc) %>%
   set_table_properties(layout = "autofit", width = 1)
+ft_adj <- as_flex_table(tab_adj) %>%
+  set_table_properties(layout = "autofit", width = 1)
 ft_tab <- as_flex_table(tab) %>%
   add_footer_lines(c(
     "Stopped versus continued smoking. Adjusted for age, sex, baseline pack-years and annual income per person.",
@@ -243,6 +254,7 @@ ft_tab <- as_flex_table(tab) %>%
   set_table_properties(layout = "autofit", width = 1)
 
 save_as_docx("Baseline characteristics" = ft_desc,
+             "Full adjusted model" = ft_adj,
              "Crude and adjusted comparisons" = ft_tab,
              path = "output/tables/confounding_results.docx")
 
