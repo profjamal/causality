@@ -21,7 +21,7 @@ dir.create("output/figures")
 
 # Install once if needed:
 # install.packages(c("dplyr", "labelled", "dagitty", "ggdag", "ggplot2",
-#                    "gtsummary", "flextable", "lavaan", "semPlot"))
+#                    "gtsummary", "flextable", "mice", "lavaan", "semPlot"))
 
 library(dplyr)
 library(labelled)
@@ -30,6 +30,7 @@ library(ggdag)
 library(ggplot2)
 library(gtsummary)
 library(flextable)
+library(mice)
 library(lavaan)
 library(semPlot)
 
@@ -50,11 +51,11 @@ dat <- dat_ori %>%
          urge = morning_urgency, withdraw = withdrawal_score,
          age, pack_yr, income_pc)
 
-# Check missing values in every selected variable.
+# Check every selected variable before analysis.
 
+nrow(dat)
 colSums(is.na(dat))
-
-# If any are missing, decide how to handle them before analysis.
+md.pattern(dat, plot = FALSE)
 
 
 # Setup 5. Set variable labels, values and factor levels: dat
@@ -78,6 +79,21 @@ head(dat, 10)
 # Recheck after recoding and creating variables.
 
 colSums(is.na(dat))
+
+miss <- data.frame(
+  Variable = names(dat),
+  Missing = colSums(is.na(dat)),
+  Percent = round(100 * colMeans(is.na(dat)), 2)
+)
+tab_miss <- flextable(miss) %>% autofit()
+tab_miss
+
+# Participants with any missing selected value.
+
+sum(!complete.cases(dat))
+
+# These selected variables are complete; no imputation is needed.
+# Cancer is not in this model: its missing values do not require exclusions here.
 
 
 # ANALYSIS
@@ -128,27 +144,7 @@ adjustmentSets(dag)
 
 # Analysis 3. Descriptive analysis and presentation table
 
-# 3a. Assess missing data before analysis
-
-miss <- data.frame(
-  Variable = names(dat),
-  Missing = colSums(is.na(dat)),
-  Percent = round(100 * colMeans(is.na(dat)), 2)
-)
-tab_miss <- flextable(miss) %>% autofit()
-tab_miss
-
-# Total participants, then participants with any missing selected value.
-
-nrow(dat)
-sum(!complete.cases(dat))
-
-# Here all selected variables are complete: no imputation is needed.
-# If missing values are found, review their pattern and likely reasons,
-# then justify a suitable method before fitting the SEM. Do not assume MAR.
-
-
-# 3b. Describe the cohort
+# 3a. Describe the cohort
 
 tab_desc <- dat %>%
   tbl_summary(
@@ -178,7 +174,7 @@ mod <- '
 # 4b. Fit the model
 
 fit <- sem(mod, data = dat, ordered = "stop_smoke", estimator = "WLSMV",
-           auto.cov.y = FALSE)
+           auto.cov.y = FALSE, missing = "listwise")
 lavInspect(fit, "converged")
 lavInspect(fit, "nobs")
 
@@ -230,7 +226,8 @@ tab_sem
 # Analysis 5. Suggested methods and results
 
 # Missing data: Report missing counts/percentages and affected participants.
-# All selected values are complete here; no imputation or missing-data exclusion.
+# The setup checks found no missing selected values, so all participants were used.
+# No records were removed because of missing values in unselected columns.
 # Methods: Describe indicators, structural paths, WLSMV and model-fit assessment.
 # Results: Report fit indices, loadings and the dependence–cessation path with its CI.
 
