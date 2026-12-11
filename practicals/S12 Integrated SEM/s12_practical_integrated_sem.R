@@ -18,9 +18,9 @@ dir.create("output/figures")
 
 # Setup 2. Install and load packages ----
 
-# Install once if needed:
+# Install or update these packages before running the practical:
 # install.packages(c("dplyr", "labelled", "dagitty", "ggdag", "ggplot2",
-#                    "gtsummary", "flextable", "lavaan", "semPlot"))
+#                    "gtsummary", "flextable", "mice", "lavaan", "lavaan.mi", "semPlot"))
 
 library(dplyr)
 library(labelled)
@@ -29,7 +29,9 @@ library(ggdag)
 library(ggplot2)
 library(gtsummary)
 library(flextable)
+library(mice)
 library(lavaan)
+library(lavaan.mi)
 library(semPlot)
 
 
@@ -44,7 +46,7 @@ dat_ori <- read.csv(url)
 
 # Setup 4. Select and rename variables: dat ----
 
-# Use the complete cancer outcome for every participant.
+# Use the observed cancer outcome; keep its missing values.
 
 dat <- dat_ori %>%
   select(id, clinic = clinic_id, support = clinic_support,
@@ -53,13 +55,13 @@ dat <- dat_ori %>%
          cigs_day = cigarettes_per_day, urge = morning_urgency,
          withdraw = withdrawal_score, stop_smoke = cessation,
          abstinent = sustained_abstinence, asbestos = asbestos_exposure,
-         lung_ca = lung_cancer_complete)
+         lung_ca = lung_cancer)
 
-# Check missing values in every selected variable.
+# Check every selected variable before analysis.
 
+nrow(dat)
 colSums(is.na(dat))
-
-# If any are missing, decide how to handle them before analysis.
+md.pattern(dat, plot = FALSE)
 
 
 # Setup 5. Set variable labels, values and factor levels: dat ----
@@ -76,7 +78,11 @@ dat <- dat %>%
                            labels = c("No", "Yes")),
          lung_ca = factor(lung_ca, levels = c(0, 1),
                           labels = c("No", "Yes")),
-         income_10k = income_pc / 10000)
+         income_10k = income_pc / 10000,
+         clinic = factor(clinic),
+         obs = ifelse(is.na(lung_ca), 0, 1),
+         status = factor(obs, levels = c(1, 0),
+                         labels = c("Observed", "Missing")))
 
 var_label(dat) <- list(
   id = "Participant ID", clinic = "Clinic ID",
@@ -92,7 +98,8 @@ var_label(dat) <- list(
   stop_smoke = "Baseline smoking status",
   abstinent = "Sustained abstinence (months 2-12)",
   asbestos = "Prior asbestos exposure",
-  lung_ca = "Lung cancer after year 1 through year 20"
+  lung_ca = "Lung cancer after year 1 through year 20",
+  obs = "Cancer outcome observed", status = "Cancer outcome status"
 )
 
 head(dat, 10)
@@ -102,6 +109,21 @@ head(dat, 10)
 colSums(is.na(dat))
 
 table(dat$lung_ca, useNA = "ifany")
+
+miss <- data.frame(
+  Variable = names(dat),
+  Missing = colSums(is.na(dat)),
+  Percent = round(100 * colMeans(is.na(dat)), 2)
+)
+tab_miss <- flextable(miss) %>% autofit()
+tab_miss
+
+# Participants with any missing selected value.
+
+sum(!complete.cases(dat))
+
+# Missing outcomes remain NA; they are not No cancer.
+# Here only lung_ca is incomplete. Review the pattern before choosing a method.
 
 
 # ANALYSIS ----
@@ -114,7 +136,7 @@ table(dat$lung_ca, useNA = "ifany")
 # P: Cohort members aged 30-65 with a smoking history.
 # I/E: Baseline cessation (seven-day abstinence).
 # C: Continued smoking at baseline.
-# O: Lung cancer after year 1 through year 20, using the complete outcome.
+# O: Lung cancer after year 1 through year 20; some outcomes are missing.
 # T: Abstinence in months 2-12 precedes the cancer outcome.
 
 
@@ -164,30 +186,24 @@ adjustmentSets(dag)
 # Plan: Model 1 examines the overall adjusted association within asbestos groups.
 # Model 2 adds abstinence to examine the proposed mediating pathway.
 # Both retain the dependence measurement model and baseline relationships.
+# Use mice() to impute missing lung_ca values, then sem.mi() to fit and pool.
+# Keep the original missing values in dat. Interpret results under the MAR assumption.
 
 
 # Analysis 3. Descriptive analysis and presentation tables ----
 
 
-# 3a. Assess missing data before analysis ----
+# 3a. Compare participants with observed and missing cancer outcomes ----
 
-miss <- data.frame(
-  Variable = names(dat),
-  Missing = colSums(is.na(dat)),
-  Percent = round(100 * colMeans(is.na(dat)), 2)
-)
-tab_miss <- flextable(miss) %>% autofit()
-tab_miss
+tab_obs <- dat %>%
+  tbl_summary(by = status,
+    include = c(stop_smoke, age, sex, pack_yr, income_pc, asbestos),
+    statistic = list(all_continuous() ~ "{mean} ({sd})",
+                     income_pc ~ "{median} ({p25}, {p75})")) %>%
+  modify_caption("Baseline characteristics by cancer-outcome observation status")
+tab_obs
 
-# Total participants, then participants with any missing selected value.
-
-nrow(dat)
-sum(!complete.cases(dat))
-
-# Here all selected variables are complete: no imputation is needed.
-# If missing values are found, review their pattern and likely reasons,
-# then justify a suitable method before fitting the SEM. Do not assume MAR.
-
+# Group differences can suggest selection; they do not prove MAR or MCAR.
 
 # 3b. Describe the cohort ----
 
@@ -214,6 +230,32 @@ tab_ca <- dat %>%
 tab_ca
 
 
+# 3d. Impute the missing cancer outcomes ----
+
+# Include the asbestos interactions and dependence indicators.
+# clinic is a factor so its numerical ID is not treated as a measurement.
+
+forms <- list(lung_ca = lung_ca ~ asbestos *
+  (stop_smoke + abstinent + age + male + pack_yr + income_10k +
+     cigs_day + urge + withdraw) + clinic)
+
+imp <- mice(dat %>% select(-id, -sex, -income_pc, -obs, -status),
+            m = 20, maxit = 10, formulas = forms, auxiliary = FALSE,
+            seed = 8312, printFlag = FALSE)
+imp
+
+# Inspect the trace plot and any logged problems before fitting the SEMs.
+# The formula selects the predictors; auxiliary = FALSE prevents extra ones.
+# Binary lung_ca uses logistic imputation. Other missing variables need a revised plan.
+
+p_imp <- plot(imp, layout = c(2, 1))
+p_imp
+imp$loggedEvents
+
+# dat retains the original NAs. sem.mi() fits and pools all 20 imputations.
+# MAR is a working assumption; these checks do not prove it.
+
+
 # Analysis 4. SEM analysis and interpretation ----
 
 
@@ -231,12 +273,13 @@ mod0 <- '
 
 # Fit Model 1 ----
 
-fit0 <- sem(mod0, data = dat, group = "asbestos", group.equal = "loadings",
+fit0 <- sem.mi(mod0, data = imp, group = "asbestos", group.equal = "loadings",
             ordered = c("stop_smoke", "lung_ca"), estimator = "WLSMV",
             auto.cov.y = FALSE)
-lavInspect(fit0, "converged")
-lavInspect(fit0, "nobs")
-summary(fit0, standardized = TRUE, fit.measures = TRUE)
+nobs(fit0, total = FALSE)
+sum0 <- summary(fit0, standardized = TRUE, ci = TRUE, fit.measures = TRUE,
+                 pool.robust = TRUE)
+sum0
 
 # group fits No and Yes asbestos together. group.equal keeps loadings equal.
 # Comparable measurement is an assumption here; it needs checking in real work.
@@ -244,7 +287,7 @@ summary(fit0, standardized = TRUE, fit.measures = TRUE)
 
 # Present Model 1 estimates ----
 
-res0 <- parameterEstimates(fit0) %>%
+res0 <- parameterEstimates.mi(fit0) %>%
   filter(lhs == "lung_ca", op == "~", rhs == "stop_smoke") %>%
   mutate(Asbestos = c("No", "Yes")[group],
          CI = paste(round(ci.lower, 3), "to", round(ci.upper, 3)),
@@ -256,7 +299,7 @@ tab_total <- flextable(res0) %>%
   colformat_double(j = "b", digits = 3) %>%
   autofit() %>%
   set_table_properties(layout = "autofit", width = 1) %>%
-  add_footer_lines("Mediator omitted. Adjusted for age, sex, baseline pack-years and annual income. Coefficients use the probit response scale.")
+  add_footer_lines("Pooled across 20 imputations; mediator omitted. Adjusted for age, sex, baseline pack-years and annual income. Coefficients use the probit response scale.")
 tab_total
 
 # Negative b: higher cessation propensity is associated with lower cancer propensity.
@@ -267,16 +310,18 @@ tab_total
 
 # c0 is the No-asbestos path; c1 is the Yes-asbestos path.
 
-test_mod <- lavTestWald(fit0, "c0 == c1")
+test_mod <- lavTestWald.mi(fit0, "c0 == c1")
 test_mod
 
 mod_res <- data.frame(Test = "Equal cessation-cancer paths",
-                      Chi_square = test_mod$stat, df = test_mod$df,
-                      p = style_pvalue(test_mod$p.value))
+                      F = test_mod["F"], df1 = test_mod["df1"],
+                      df2 = test_mod["df2"],
+                      p = style_pvalue(test_mod["pvalue"]))
 
 tab_mod <- flextable(mod_res) %>%
-  set_header_labels(Chi_square = "Wald chi-square", p = "p-value") %>%
-  colformat_double(j = "Chi_square", digits = 2) %>%
+  set_header_labels(F = "Pooled Wald F", df1 = "Numerator df",
+                    df2 = "Denominator df", p = "p-value") %>%
+  colformat_double(j = c("F", "df2"), digits = 2) %>%
   autofit() %>%
   set_table_properties(layout = "autofit", width = 1)
 tab_mod
@@ -301,17 +346,18 @@ mod1 <- '
 
 # Fit Model 2 ----
 
-fit1 <- sem(mod1, data = dat, group = "asbestos", group.equal = "loadings",
+fit1 <- sem.mi(mod1, data = imp, group = "asbestos", group.equal = "loadings",
             ordered = c("stop_smoke", "abstinent", "lung_ca"),
             estimator = "WLSMV", auto.cov.y = FALSE)
-lavInspect(fit1, "converged")
-lavInspect(fit1, "nobs")
-summary(fit1, standardized = TRUE, fit.measures = TRUE)
+nobs(fit1, total = FALSE)
+sum1 <- summary(fit1, standardized = TRUE, ci = TRUE, fit.measures = TRUE,
+                 pool.robust = TRUE)
+sum1
 
 
 # Present Model 2 paths ----
 
-res1 <- parameterEstimates(fit1, standardized = TRUE) %>%
+res1 <- parameterEstimates.mi(fit1, standardized = TRUE) %>%
   filter(op == "~", lhs %in% c("abstinent", "lung_ca"),
          rhs %in% c("stop_smoke", "abstinent")) %>%
   mutate(Asbestos = c("No", "Yes")[group], Path = paste(lhs, "~", rhs),
@@ -325,7 +371,7 @@ tab_paths <- flextable(res1) %>%
   colformat_double(j = c("b", "Std"), digits = 3) %>%
   autofit() %>%
   set_table_properties(layout = "autofit", width = 1) %>%
-  add_footer_lines("b and its CI are unstandardised; Std = Std.all. CIs use robust-SE Wald calculations. Ordered endogenous paths concern underlying response propensities.")
+  add_footer_lines("b and its CI are unstandardised; Std = Std.all. Estimates and t-based CIs are pooled across 20 imputations. Ordered endogenous paths concern underlying response propensities.")
 tab_paths
 
 # Read stop_smoke -> abstinent, then abstinent -> lung_ca.
@@ -337,8 +383,8 @@ tab_paths
 
 # 4d. Check fit, then show the SEM estimates ----
 
-fm0 <- fitMeasures(fit0, c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr"))
-fm1 <- fitMeasures(fit1, c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr"))
+fm0 <- sum0$fit[c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr")]
+fm1 <- sum1$fit[c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr")]
 
 fit_res <- data.frame(Model = c("1: Mediator omitted", "2: Abstinence pathway"),
                       rbind(fm0, fm1), row.names = NULL)
@@ -351,7 +397,8 @@ tab_fit <- flextable(fit_res) %>%
   set_table_properties(layout = "autofit", width = 1)
 tab_fit
 
-# Check convergence, plausible estimates, loadings and fit together.
+# Check that all 20 fits converged, then inspect estimates, loadings and fit.
+# The table uses pooled fit summaries, not averages of separate fit indices.
 # Good fit supports model compatibility; it does not establish causality.
 
 # Show standardised estimates for both asbestos groups.
@@ -371,9 +418,11 @@ p_yes <- p_sem[[2]]
 # Analysis 5. Suggested methods and results ----
 
 # Missing data: Report missing counts/percentages and affected participants.
-# All selected values are complete here; no imputation or missing-data exclusion.
-# Methods: Describe complete outcomes, DAG, indicators, adjustment, WLSMV,
-# asbestos groups and the equal-loading assumption. Describe the Wald test.
+# Methods: State 20 logistic imputations, predictors, interactions, checks and working MAR.
+# Estimates, SEs and CIs are pooled; do not report just one imputation.
+# Describe observed outcomes,
+# the DAG, indicators, adjustment, WLSMV,
+# asbestos groups and the equal-loading assumption. Describe the pooled Wald test.
 # Results: Report fit, group-specific cessation-cancer estimates, the path-
 # difference test, and the two linked abstinence paths with their CIs.
 
@@ -384,7 +433,8 @@ p_yes <- p_sem[[2]]
 # There was __ evidence of differing paths on the model's probit scale.
 # The abstinence paths were __ with the proposed mediating mechanism.
 # These models do not establish a causal risk reduction or a proportion mediated.
-# Complete outcomes do not remove unmeasured confounding or shared-clinic effects.
+# The pooled analysis retains all participants under the imputation assumptions.
+# Departures from MAR, unmeasured confounding and shared-clinic effects remain concerns.
 
 
 # Analysis 7. Save tables and figures ----
@@ -395,11 +445,16 @@ ft_desc <- as_flex_table(tab_desc) %>%
   fontsize(size = 10, part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
 
+ft_obs <- as_flex_table(tab_obs) %>%
+  fontsize(size = 10, part = "all") %>%
+  set_table_properties(layout = "autofit", width = 1)
+
 ft_ca <- as_flex_table(tab_ca) %>%
   fontsize(size = 10, part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
 
-save_as_docx("Cohort" = ft_desc, "Cancer by asbestos" = ft_ca,
+save_as_docx("Outcome observation status" = ft_obs,
+             "Cohort" = ft_desc, "Cancer by asbestos" = ft_ca,
              path = "output/tables/s12_descriptive.docx")
 
 save_as_docx("Model 1" = tab_total, "Moderation test" = tab_mod,
@@ -420,6 +475,9 @@ p_no <- qgraph::qgraph(p_no, filetype = "png",
 p_yes <- qgraph::qgraph(p_yes, filetype = "png",
            filename = "output/figures/s12_sem_asbestos", width = 12, height = 8)
 
+ggsave("output/figures/s12_imputation_trace.png", grid::grid.grabExpr(print(p_imp), width = 8, height = 5),
+       width = 8, height = 5, dpi = 300, bg = "white")
+
 # Summary: distinguish adjustment, mediation, moderation and measurement.
 # End of guided practical
 
@@ -429,6 +487,7 @@ p_yes <- qgraph::qgraph(p_yes, filetype = "png",
 # Extend the DAG to include an unmeasured common cause U of cessation and cancer.
 # Mark U latent and run adjustmentSets() again. What changes?
 # Review every raw column: explain its role or why it stays outside the SEM.
-# Explain whether complete outcomes and the three dependence indicators solve
-# the problem of U. Revise the conclusion to state what is still uncertain.
+# Explain whether observed outcomes and the three dependence indicators solve
+# the problem of U. How could missing-outcome selection change the conclusion?
+# Revise the conclusion to state what is still uncertain.
 # Do not add unmeasured_health_risk as an observed predictor to solve the exercise.
