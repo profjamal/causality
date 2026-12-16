@@ -63,7 +63,7 @@ md.pattern(dat, plot = FALSE)
 dat <- dat %>%
   mutate(stop_smoke = factor(stop_smoke, levels = c(0, 1),
                             labels = c("Continued smoking", "Stopped smoking")),
-         income_10k = income_pc / 10000)
+         income_1k = income_pc / 1000)
 var_label(dat) <- list(
   stop_smoke = "Baseline smoking status",
   cigs_day = "Cigarettes/day before baseline cessation",
@@ -72,7 +72,7 @@ var_label(dat) <- list(
   age = "Age (years)",
   pack_yr = "Baseline pack-years",
   income_pc = "Annual income (RM per person)",
-  income_10k = "Annual income (RM10,000 per person)"
+  income_1k = "Annual income (RM1,000 per person)"
 )
 head(dat, 10)
 
@@ -113,7 +113,7 @@ sum(!complete.cases(dat))
 # Analysis 2. Structure and analysis plan
 
 # DAG: plan causal structure and adjustment. SEM: estimate the specified parameters.
-# X = dep (latent exposure); Y = stop_smoke; C = income_10k.
+# X = dep (latent exposure); Y = stop_smoke; C = income_1k.
 # Age is an additional outcome predictor; keep its distinct role.
 
 dag <- dagitty('dag {
@@ -124,7 +124,7 @@ dag <- dagitty('dag {
   stop_smoke [outcome, pos="4,-1"]
   pack_yr [pos="-3,-1"]
   age [pos="0,-3"]
-  income_10k [pos="4,1"]
+  income_1k [pos="4,1"]
   dep -> cigs_day
   dep -> urge
   dep -> withdraw
@@ -132,13 +132,13 @@ dag <- dagitty('dag {
   dep -> pack_yr
   age -> stop_smoke
   age -> pack_yr
-  income_10k -> dep
-  income_10k -> stop_smoke
+  income_1k -> dep
+  income_1k -> stop_smoke
 }')
 plot(dag)
 adjustmentSets(dag)
 
-# Minimal set: income_10k. Age is an additional outcome predictor.
+# Minimal set: income_1k. Age is an additional outcome predictor.
 # Leave pack_yr out of the cessation equation.
 
 
@@ -165,9 +165,9 @@ tab_desc
 
 mod <- '
   dep =~ cigs_day + urge + withdraw
-  dep ~ income_10k
+  dep ~ income_1k
   pack_yr ~ dep + age
-  stop_smoke ~ dep + age + income_10k
+  stop_smoke ~ dep + age + income_1k
 '
 
 
