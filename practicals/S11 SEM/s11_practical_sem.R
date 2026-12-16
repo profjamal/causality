@@ -149,9 +149,9 @@ adjustmentSets(dag)
 tab_desc <- dat %>%
   tbl_summary(
     by = stop_smoke,
-    include = c(cigs_day, urge, withdraw, age, pack_yr, income_pc),
+    include = c(cigs_day, urge, withdraw, age, pack_yr, income_1k),
     statistic = list(all_continuous() ~ "{mean} ({sd})",
-                     income_pc ~ "{median} ({p25}, {p75})")
+                     income_1k ~ "{median} ({p25}, {p75})")
   ) %>%
   add_overall() %>%
   modify_caption("Dependence indicators and baseline characteristics by smoking status")
@@ -175,20 +175,30 @@ mod <- '
 
 fit <- sem(mod, data = dat, ordered = "stop_smoke", estimator = "WLSMV",
            auto.cov.y = FALSE, missing = "listwise")
-lavInspect(fit, "converged")
-lavInspect(fit, "nobs")
-
-# Basic command: semPaths(fit)
-
-p_sem <- semPaths(fit, whatLabels = "hide", nCharNodes = 0,
-                  residuals = FALSE, intercepts = FALSE, thresholds = FALSE)
-summary(fit, standardized = TRUE, fit.measures = TRUE, rsquare = TRUE)
 
 
-# 4c. Check convergence and model fit
+# 4c. Draw the SEM with estimates
+
+p_sem <- semPaths(fit, whatLabels = "std", nCharNodes = 0,
+                  residuals = TRUE, intercepts = FALSE, thresholds = FALSE,
+                  exoVar = FALSE)
+
+
+# 4d. Read and interpret the results
+
+summary(fit, standardized = TRUE, fit.measures = TRUE, rsquare = TRUE,
+        ci = TRUE)
+
+# Read once: convergence and N, model fit, loadings, paths, then R-square.
+# For model fit, read the Scaled column where available.
+
+
+# Presentation tables for display and Word export
+
+# The summary above is sufficient for interpretation.
+# These tables format the same results; no model is fitted or tested again.
 
 fm <- fitMeasures(fit, c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr"))
-fm
 fit_res <- data.frame(Measure = c("Scaled CFI", "Scaled TLI", "Scaled RMSEA", "SRMR"),
                       Value = as.numeric(fm))
 tab_fit <- flextable(fit_res) %>%
@@ -196,12 +206,6 @@ tab_fit <- flextable(fit_res) %>%
   autofit()
 tab_fit
 
-
-# 4d. Present and interpret the loadings and structural paths
-
-p_std <- semPaths(fit, whatLabels = "std", nCharNodes = 0,
-                  residuals = TRUE, intercepts = FALSE, thresholds = FALSE,
-                  exoVar = FALSE)
 res <- parameterEstimates(fit, standardized = TRUE) %>%
   filter(op %in% c("=~", "~")) %>%
   mutate(Path = paste(lhs, op, rhs),
@@ -209,7 +213,7 @@ res <- parameterEstimates(fit, standardized = TRUE) %>%
                      paste(round(ci.lower, 3), "to", round(ci.upper, 3))),
          p = style_pvalue(pvalue)) %>%
   select(Path, b = est, CI, Std = std.all, p)
-res
+
 tab_sem <- flextable(res) %>%
   set_header_labels(b = "Estimate (b)", CI = "95% CI for b",
                     Std = "Standardised", p = "p-value") %>%
@@ -237,13 +241,6 @@ tab_sem
 # Higher dependence was associated with __ cessation propensity, accounting for age and income.
 # Baseline data do not establish that reducing dependence would cause cessation.
 
-# Optional formatting: run before saving if larger labels are needed.
-# p_sem <- qgraph::qgraph(p_sem, vsize = 7, label.cex = 1,
-#                         edge.label.cex = 1, edge.color = "black")
-# p_std <- qgraph::qgraph(p_std, vsize = 7, label.cex = 1,
-#                         edge.label.cex = 1, edge.color = "black")
-
-
 # Analysis 7. Save tables and figures
 
 save_as_docx(tab_miss, path = "output/tables/s11_missing_data.docx")
@@ -261,10 +258,8 @@ p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
   scale_y_continuous(expand = expansion(mult = 0.15))
 ggsave("output/figures/s11_structure.png", p_dag, width = 10, height = 7, dpi = 300)
 
-p_sem <- qgraph::qgraph(p_sem, filetype = "png", filename = "output/figures/s11_sem_structure",
-               width = 10, height = 7)
-p_std <- qgraph::qgraph(p_std, filetype = "png", filename = "output/figures/s11_sem_estimates",
+p_sem <- qgraph::qgraph(p_sem, filetype = "png", filename = "output/figures/s11_sem_estimates",
                width = 10, height = 7)
 
-# Summary: specify the model, fit, check fit, interpret and answer the question.
+# Summary: specify, fit and draw, then interpret and answer the question.
 # End of practical
