@@ -78,7 +78,7 @@ dat <- dat %>%
                            labels = c("No", "Yes")),
          lung_ca = factor(lung_ca, levels = c(0, 1),
                           labels = c("No", "Yes")),
-         income_10k = income_pc / 10000,
+         income_1k = income_pc / 1000,
          clinic = factor(clinic),
          obs = ifelse(is.na(lung_ca), 0, 1),
          status = factor(obs, levels = c(1, 0),
@@ -91,7 +91,7 @@ var_label(dat) <- list(
   age = "Age (years)", sex = "Sex", male = "Male (1 vs 0)",
   pack_yr = "Baseline pack-years",
   income_pc = "Annual income (RM per person)",
-  income_10k = "Annual income (RM10,000 per person)",
+  income_1k = "Annual income (RM1,000 per person)",
   cigs_day = "Cigarettes/day before baseline cessation",
   urge = "Morning urgency score (0-10)",
   withdraw = "Withdrawal score (0-20)",
@@ -158,17 +158,17 @@ dag <- dagitty('dag {
   pack_yr [pos="-1,-3"]
   male [pos="2,-5"]
   asbestos [pos="5,-3"]
-  income_10k [pos="-4,3"]
+  income_1k [pos="-4,3"]
   support [pos="-4,0"]
   depriv [pos="-6,5"]
   dep -> cigs_day; dep -> urge; dep -> withdraw
   dep -> pack_yr; dep -> stop_smoke
   age -> pack_yr; age -> stop_smoke
   age -> abstinent; age -> lung_ca
-  income_10k -> dep; income_10k -> stop_smoke
-  income_10k -> abstinent; income_10k -> lung_ca
-  income_10k -> asbestos; male -> asbestos
-  depriv -> income_10k; depriv -> dep
+  income_1k -> dep; income_1k -> stop_smoke
+  income_1k -> abstinent; income_1k -> lung_ca
+  income_1k -> asbestos; male -> asbestos
+  depriv -> income_1k; depriv -> dep
   support -> stop_smoke
   pack_yr -> abstinent; pack_yr -> lung_ca
   asbestos -> lung_ca
@@ -236,7 +236,7 @@ tab_ca
 # clinic is a factor so its numerical ID is not treated as a measurement.
 
 forms <- list(lung_ca = lung_ca ~ asbestos *
-  (stop_smoke + abstinent + age + male + pack_yr + income_10k +
+  (stop_smoke + abstinent + age + male + pack_yr + income_1k +
      cigs_day + urge + withdraw) + clinic)
 
 imp <- mice(dat %>% select(-id, -sex, -income_pc, -obs, -status),
@@ -263,11 +263,11 @@ imp$loggedEvents
 
 mod0 <- '
   dep =~ cigs_day + urge + withdraw
-  income_10k ~ depriv
-  dep ~ income_10k + depriv
+  income_1k ~ depriv
+  dep ~ income_1k + depriv
   pack_yr ~ dep + age
-  stop_smoke ~ dep + age + income_10k + support
-  lung_ca ~ c(c0, c1)*stop_smoke + age + male + pack_yr + income_10k
+  stop_smoke ~ dep + age + income_1k + support
+  lung_ca ~ c(c0, c1)*stop_smoke + age + male + pack_yr + income_1k
 '
 
 
@@ -335,12 +335,12 @@ tab_mod
 
 mod1 <- '
   dep =~ cigs_day + urge + withdraw
-  income_10k ~ depriv
-  dep ~ income_10k + depriv
+  income_1k ~ depriv
+  dep ~ income_1k + depriv
   pack_yr ~ dep + age
-  stop_smoke ~ dep + age + income_10k + support
-  abstinent ~ stop_smoke + age + pack_yr + income_10k
-  lung_ca ~ stop_smoke + abstinent + age + male + pack_yr + income_10k
+  stop_smoke ~ dep + age + income_1k + support
+  abstinent ~ stop_smoke + age + pack_yr + income_1k
+  lung_ca ~ stop_smoke + abstinent + age + male + pack_yr + income_1k
 '
 
 
