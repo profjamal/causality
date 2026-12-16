@@ -1,4 +1,5 @@
 # STAT 8311 | Session 8: Moderation and Interaction
+# Main analysis: fit the interaction, show the cessation OR in each asbestos group, then answer the question.
 
 
 # SETUP ----
@@ -129,31 +130,6 @@ adjustmentSets(dag)
 # Adjust for C; include asbestos and its interaction to estimate group effects.
 # Do not adjust for subsequent abstinence or smoking in this total-association model.
 
-# Structure B: the product node illustrates the proposed moderation.
-# It is calculated from the two variables, not an additional confounder.
-# Use Structure A for adjustmentSets(); test interaction in the regression.
-# Published proposal: https://doi.org/10.1093/ije/dyac126
-
-dag_int <- dagitty('dag {
-  stop_smoke [exposure, pos="0,2"]
-  lung_ca [outcome, pos="5,0"]
-  asbestos [pos="0,-2"]
-  interaction [pos="2,0"]
-  C [pos="2,4"]
-  stop_smoke -> lung_ca
-  asbestos -> lung_ca
-  stop_smoke -> interaction
-  asbestos -> interaction
-  interaction -> lung_ca
-  C -> stop_smoke
-  C -> asbestos
-  C -> lung_ca
-}')
-plot(dag_int)
-
-# interaction represents stop_smoke × asbestos; the drawing does not prove it exists.
-
-
 # Analysis 3. Descriptive analysis and presentation table ----
 
 
@@ -193,10 +169,148 @@ tab_cancer
 # Use the regression interaction test to compare the adjusted ORs.
 
 
-# 3b. Optional illustration: see within-group differences more clearly ----
+# 3b. Describe baseline characteristics ----
 
-# This extra table and plot are descriptive, not required for the interaction analysis.
-# You may skip this block and continue at 3c.
+# Mean (SD) for age and pack-years; median (Q1, Q3) for income; n (%) for categories.
+
+tab_desc <- dat %>%
+  tbl_summary(
+    by = asbestos,
+    include = c(age, sex, pack_yr, income_pc),
+    statistic = list(all_continuous() ~ "{mean} ({sd})",
+                     income_pc ~ "{median} ({p25}, {p75})")
+  ) %>%
+  add_overall() %>%
+  modify_caption("Baseline characteristics by previous asbestos exposure")
+tab_desc
+
+
+# Analysis 4. Analysis and interpretation ----
+
+
+# 4a. Fit the adjusted model with interaction ----
+
+fit <- glm(lung_ca ~ stop_smoke * asbestos + age + sex + pack_yr + income_1k,
+           family = binomial(), data = dat)
+summary(fit)
+
+# * includes stop_smoke + asbestos + stop_smoke:asbestos.
+# Read the interaction row (with :) to assess whether the cessation ORs differ.
+# The stop_smoke coefficient alone describes the No-asbestos reference group.
+# A small interaction p-value supports different ORs; a large one is inconclusive.
+# Keep the interaction in both versions below. These show the same model at each reference.
+
+
+# 4b. Show the cessation OR without asbestos ----
+
+# exponentiate = TRUE presents odds ratios instead of log-odds coefficients.
+
+tab_no <- tbl_regression(fit, exponentiate = TRUE, include = stop_smoke) %>%
+  modify_caption("Cessation vs continued smoking: no asbestos exposure")
+tab_no
+
+
+# 4c. Show the cessation OR with asbestos ----
+
+# relevel() changes the reference; update() repeats the same model formula.
+
+fit_yes <- update(fit, data = dat %>%
+                    mutate(asbestos = relevel(asbestos, ref = "Yes")))
+tab_yes <- tbl_regression(fit_yes, exponentiate = TRUE, include = stop_smoke) %>%
+  modify_caption("Cessation vs continued smoking: asbestos exposure")
+tab_yes
+
+# Both fits use everyone; only the asbestos reference changes. dat is unchanged.
+# Tables 4b and 4c show the group-specific cessation ORs and 95% CIs.
+# Report these together with the interaction test from summary(fit) in 4a.
+# Significant ORs in both groups do not, by themselves, establish interaction.
+
+
+# Analysis 5. Suggested methods and results ----
+
+# Methods: Logistic regression included cessation, asbestos, their interaction,
+# and baseline age, sex, pack-years and annual income per person.
+# Repeating the model with the other asbestos reference gave its cessation OR.
+# Results: The cessation OR was __ (95% CI __ to __) without asbestos and
+# __ (95% CI __ to __) with asbestos; interaction p = __ from summary(fit).
+# Tables use profile-likelihood CIs; summary(fit) gives a Wald interaction test.
+
+
+# Analysis 6. Conclusion: answer the question ----
+
+# The cessation–cancer association was
+# [stronger / weaker / not clearly different] in those with prior asbestos exposure,
+# on the odds-ratio scale. Support this answer with both ORs, their CIs and
+# the interaction test; a causal interpretation requires the stated assumptions.
+
+
+# Analysis 7. Save tables and figures ----
+
+save_as_docx(as_flex_table(tab_group), path = "output/tables/s08_groups.docx")
+save_as_docx(as_flex_table(tab_cancer), path = "output/tables/s08_cancer_groups.docx")
+save_as_docx(as_flex_table(tab_desc), path = "output/tables/s08_descriptive.docx")
+
+
+# Convert the two regression tables and save them together to Word.
+
+save_as_docx(as_flex_table(tab_no), as_flex_table(tab_yes),
+             path = "output/tables/s08_results.docx")
+
+p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
+  geom_dag_label(aes(label = name), fill = "white", size = 4) +
+  theme_dag() +
+  scale_x_continuous(expand = expansion(mult = 0.25)) +
+  scale_y_continuous(expand = expansion(mult = 0.15))
+ggsave("output/figures/s08_dag.png", p_dag, width = 9, height = 6, dpi = 300)
+
+# Summary: fit the interaction, show each group OR, and answer the question.
+
+
+# END OF MAIN PRACTICAL
+
+# OPTIONAL EXTRAS
+# The question can be answered without these sections. Run only those you need.
+
+
+# OPTIONAL: illustrate the interaction structure
+
+# Structure B: the product node illustrates the proposed moderation.
+# It is calculated from the two variables, not an additional confounder.
+# Use Structure A for adjustmentSets(); test interaction in the regression.
+# Published proposal: https://doi.org/10.1093/ije/dyac126
+
+dag_int <- dagitty('dag {
+  stop_smoke [exposure, pos="0,2"]
+  lung_ca [outcome, pos="5,0"]
+  asbestos [pos="0,-2"]
+  interaction [pos="2,0"]
+  C [pos="2,4"]
+  stop_smoke -> lung_ca
+  asbestos -> lung_ca
+  stop_smoke -> interaction
+  asbestos -> interaction
+  interaction -> lung_ca
+  C -> stop_smoke
+  C -> asbestos
+  C -> lung_ca
+}')
+plot(dag_int)
+
+# interaction represents stop_smoke × asbestos; the drawing does not prove it exists.
+
+
+p_int <- ggdag(dag_int, node = FALSE, text = FALSE) +
+  geom_dag_label(aes(label = ifelse(name == "interaction",
+                                  "stop_smoke × asbestos", name)),
+                 fill = "white", size = 4) +
+  theme_dag() +
+  scale_x_continuous(expand = expansion(mult = 0.25)) +
+  scale_y_continuous(expand = expansion(mult = 0.15))
+ggsave("output/figures/s08_interaction_dag.png", p_int,
+       width = 9, height = 6, dpi = 300)
+
+
+# OPTIONAL: plot the observed group differences
 
 risk <- dat %>%
   group_by(asbestos, stop_smoke) %>%
@@ -234,71 +348,13 @@ p_risk
 # Compare the two bars WITHIN each panel, then compare those differences.
 # The differences are unadjusted percentage points, not adjusted OR interaction.
 
-# End of optional illustration
+save_as_docx(ft_risk, path = "output/tables/s08_risk_comparison.docx")
+ggsave("output/figures/s08_risk_comparison.png", p_risk,
+       width = 9, height = 5, dpi = 300)
 
 
-# 3c. Describe baseline characteristics ----
+# OPTIONAL: combine the existing findings into one table
 
-# Mean (SD) for age and pack-years; median (Q1, Q3) for income; n (%) for categories.
-
-tab_desc <- dat %>%
-  tbl_summary(
-    by = asbestos,
-    include = c(age, sex, pack_yr, income_pc),
-    statistic = list(all_continuous() ~ "{mean} ({sd})",
-                     income_pc ~ "{median} ({p25}, {p75})")
-  ) %>%
-  add_overall() %>%
-  modify_caption("Baseline characteristics by previous asbestos exposure")
-tab_desc
-
-
-# Analysis 4. Analysis and interpretation ----
-
-
-# 4a. Fit the adjusted model with interaction ----
-
-fit <- glm(lung_ca ~ stop_smoke * asbestos + age + sex + pack_yr + income_1k,
-           family = binomial(), data = dat)
-summary(fit)
-
-# * includes stop_smoke + asbestos + stop_smoke:asbestos.
-# Read the interaction row (with :) to assess whether the cessation ORs differ.
-# The stop_smoke coefficient alone describes the No-asbestos reference group.
-# A small interaction p-value supports different ORs; a large one is inconclusive.
-# Keep the interaction in both versions below to describe this model.
-
-
-# 4b. Show the cessation OR without asbestos ----
-
-# exponentiate = TRUE presents odds ratios instead of log-odds coefficients.
-
-tab_no <- tbl_regression(fit, exponentiate = TRUE, include = stop_smoke) %>%
-  modify_caption("Cessation vs continued smoking: no asbestos exposure")
-tab_no
-
-
-# 4c. Show the cessation OR with asbestos ----
-
-# relevel() changes the reference; update() repeats the same model formula.
-
-fit_yes <- update(fit, data = dat %>%
-                    mutate(asbestos = relevel(asbestos, ref = "Yes")))
-tab_yes <- tbl_regression(fit_yes, exponentiate = TRUE, include = stop_smoke) %>%
-  modify_caption("Cessation vs continued smoking: asbestos exposure")
-tab_yes
-
-# Both fits use everyone; only the asbestos reference changes. dat is unchanged.
-# Tables 4b and 4c show the group-specific cessation ORs and 95% CIs.
-# Report these together with the interaction test from summary(fit) in 4a.
-# Significant ORs in both groups do not, by themselves, establish interaction.
-
-
-# 4d. OPTIONAL: combine the findings into one presentation table ----
-
-# Steps 4a-4c provide the estimates and interaction test needed for reporting.
-# This optional step only combines those findings into one presentation table.
-# Skip this block and continue at Analysis 5 if you do not need a combined table.
 # Reuse the fitted model and the existing asbestos-Yes table.
 # Income was already expressed per RM1,000 during data preparation.
 
@@ -344,63 +400,4 @@ tab_result <- flextable(res) %>%
   ))
 tab_result
 
-# End of optional presentation table
-
-
-# Analysis 5. Suggested methods and results ----
-
-# Methods: Logistic regression included cessation, asbestos, their interaction,
-# and baseline age, sex, pack-years and annual income per person.
-# Repeating the model with the other asbestos reference gave its cessation OR.
-# Results: The cessation OR was __ (95% CI __ to __) without asbestos and
-# __ (95% CI __ to __) with asbestos; interaction p = __ from summary(fit).
-# Tables use profile-likelihood CIs; summary(fit) gives a Wald interaction test.
-
-
-# Analysis 6. Conclusion: answer the question ----
-
-# The cessation–cancer association was
-# [stronger / weaker / not clearly different] in those with prior asbestos exposure,
-# on the odds-ratio scale. Support this answer with both ORs, their CIs and
-# the interaction test; a causal interpretation requires the stated assumptions.
-
-
-# Analysis 7. Save tables and figures ----
-
-# Optional: run these save commands only if you ran step 3b.
-# save_as_docx(ft_risk, path = "output/tables/s08_risk_comparison.docx")
-# ggsave("output/figures/s08_risk_comparison.png", p_risk,
-#        width = 9, height = 5, dpi = 300)
-
-save_as_docx(as_flex_table(tab_group), path = "output/tables/s08_groups.docx")
-save_as_docx(as_flex_table(tab_cancer), path = "output/tables/s08_cancer_groups.docx")
-save_as_docx(as_flex_table(tab_desc), path = "output/tables/s08_descriptive.docx")
-
-
-# Optional: save the combined table only if you ran step 4d.
-# save_as_docx(tab_result, path = "output/tables/s08_combined_results.docx")
-
-# Convert the two regression tables and save them together to Word.
-
-save_as_docx(as_flex_table(tab_no), as_flex_table(tab_yes),
-             path = "output/tables/s08_results.docx")
-
-p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
-  geom_dag_label(aes(label = name), fill = "white", size = 4) +
-  theme_dag() +
-  scale_x_continuous(expand = expansion(mult = 0.25)) +
-  scale_y_continuous(expand = expansion(mult = 0.15))
-ggsave("output/figures/s08_dag.png", p_dag, width = 9, height = 6, dpi = 300)
-
-p_int <- ggdag(dag_int, node = FALSE, text = FALSE) +
-  geom_dag_label(aes(label = ifelse(name == "interaction",
-                                  "stop_smoke × asbestos", name)),
-                 fill = "white", size = 4) +
-  theme_dag() +
-  scale_x_continuous(expand = expansion(mult = 0.25)) +
-  scale_y_continuous(expand = expansion(mult = 0.15))
-ggsave("output/figures/s08_interaction_dag.png", p_int,
-       width = 9, height = 6, dpi = 300)
-
-# Summary: fit the interaction, show each group OR, and answer the question.
-# End of practical
+save_as_docx(tab_result, path = "output/tables/s08_combined_results.docx")

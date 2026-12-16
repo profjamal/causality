@@ -1,4 +1,5 @@
 # STAT 8311 | Session 7: Mediation
+# Main analysis: fit the mediator model, fit the outcome model, mediate(), then interpret summary(med).
 
 
 # SETUP
@@ -101,7 +102,7 @@ head(dat, 10)
 # Model 2: cessation, abstinence and baseline factors predict cancer.
 # Then combine their predictions to estimate indirect, direct and total effects.
 # Does stopping smoking at baseline reduce later lung cancer risk
-# through continuous abstinence during months 2–12?
+# through sustained abstinence during months 2–12?
 # X = stop_smoke; M = abstinent; Y = lung_ca.
 # C = age, baseline pack-years, income and prior asbestos exposure.
 # C is display shorthand; all named variables remain in the models.
@@ -188,21 +189,66 @@ summary(med)
 # These are different from the Wald CIs used for moderation comparisons.
 # Read ACME (average), ADE (average) and Total Effect in the output.
 
-# Check the total-association model without the mediator (path c)
+# 4d. Interpret the mediation results
 
-fit_c <- glm(lung_ca ~ stop_smoke + age + pack_yr + income_pc + asbestos,
-             family = binomial(), data = dat)
-summary(fit_c)
+# Read ACME (average), ADE (average), Total Effect and Proportion Mediated (average).
+# Multiply risk differences and their CI limits by 100 to express percentage points (pp).
+# ACME: the pathway through abstinence. ADE: the remaining pathways. Total: both together.
+# A negative effect means lower cancer risk under stopped versus continued smoking.
+# An ACME CI excluding 0 supports mediation under the stated assumptions.
+# If its CI includes 0, the mediated effect is uncertain. Keep the estimate and CI.
+# A nonsignificant ADE does not establish complete mediation.
+# Interpret proportion mediated only when the total is away from 0 and effects agree in sign.
+# The analysis needs the proposed time order, control of common causes, overlap
+# and suitable models, with no exposure-induced mediator-outcome confounder.
 
-# Do not compare c - c' with a * b: logistic coefficients do not decompose.
 
-# Decomposition check on the risk scale
+# Analysis 5. Suggested methods and results
 
-med$tau.coef                 # total
-med$z.avg + med$d.avg        # direct + indirect = total
+# Methods: Define exposure, mediator window, outcome, adjustment and the two models.
+# Results: Indirect effect = __ pp (95% CI __ to __); direct = __ pp (__ to __);
+# total = __ pp (__ to __); proportion mediated = __% (__ to __), if interpretable.
 
 
-# 4d. Put the four effects into one table
+# Analysis 6. Conclusion: answer the question
+
+# Conclusion (answer the question): The findings are [consistent with mediation /
+# inconclusive about mediation] through sustained abstinence, under the assumptions.
+# The estimated risk difference through this pathway was __ pp; it accounted for
+# __% of the total effect, if interpretable. State whether a direct effect remains.
+
+
+# Analysis 7. Save the descriptive table and DAG
+
+# A formatted mediation-results table and its Word export are optional below.
+
+ft_desc <- as_flex_table(tab) %>%
+  fontsize(size = 10, part = "all") %>%
+  width(j = 1, width = 1.6) %>%
+  width(j = 2:4, width = 1.3) %>%
+  width(j = 5, width = 0.6)
+save_as_docx(ft_desc,
+             path = "output/tables/s07_descriptive.docx")
+
+
+p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
+  geom_dag_label(aes(label = name), fill = "white", size = 4) +
+  theme_dag() +
+  scale_x_continuous(expand = expansion(mult = 0.2)) +
+  scale_y_continuous(expand = expansion(mult = 0.15))
+ggsave("output/figures/mediation_dag.png", p_dag,
+       width = 7, height = 5, dpi = 300)
+
+
+# END OF MAIN PRACTICAL
+
+# OPTIONAL EXTRAS
+# The question can be answered without these sections. Run only those you need.
+
+
+# OPTIONAL: a mediation table for display and Word export
+
+# Format the same four reported effects as a table
 
 res <- data.frame(
   Measure = c("Indirect (ACME), pp",
@@ -223,66 +269,20 @@ tab_med <- flextable(res[, c("Measure", "Estimate", "95% CI")]) %>%
   autofit()
 tab_med
 
-# Compare STOPPED with CONTINUED smoking. Negative risk differences mean lower risk.
-# Indirect (ACME): difference through sustained abstinence.
-# Direct (ADE): difference through pathways outside this mediator.
-# Total: indirect plus direct; do not add their confidence limits.
-# Report all three effects with CIs, regardless of statistical significance.
-
-# Read each estimate with its 95% CI; the null for risk differences is 0.
-# Indirect CI excludes 0: evidence consistent with mediation, under the assumptions.
-# Indirect CI includes 0: the mediated effect is uncertain; do not conclude none exists.
-# A significant total effect is not required before estimating mediation.
-# A non-significant direct effect does not establish complete mediation.
-
-# Effects are in percentage points (pp), not relative percent reductions.
-# Example: -2.80 pp means about 2.80 fewer cases per 100 people through the mediator.
-# Proportion mediated is a percentage of the total effect, not a risk difference.
-# Do not interpret it when the total effect is near zero or effects oppose each other.
-
-# Causal interpretation requires the proposed time order, adequate confounding
-# control for all three relationships, overlap and suitable models.
-# The standard method also assumes no exposure-induced mediator–outcome confounder.
-
-# Keep all three effects in the report, including uncertain estimates.
-# Reconsider time order, measurement and common causes before claiming a pathway.
-# If an effect is uncertain, report its CI rather than removing the mediator.
-# If an estimate is unexpected, check coding, the exposure comparison and model specification.
-
-
-# Analysis 5. Suggested methods and results
-
-# Methods: Define exposure, mediator window, outcome, adjustment and the two models.
-# Results: Indirect effect = __ pp (95% CI __ to __); direct = __ pp (__ to __);
-# total = __ pp (__ to __); proportion mediated = __% (__ to __), if interpretable.
-
-
-# Analysis 6. Conclusion: answer the question
-
-# Conclusion (answer the question): The findings are [consistent with mediation /
-# inconclusive about mediation] through sustained abstinence, under the assumptions.
-# The estimated risk difference through this pathway was __ pp; it accounted for
-# __% of the total effect, if interpretable. State whether a direct effect remains.
-
-
-# Analysis 7. Save tables and figures
-
-ft_desc <- as_flex_table(tab) %>%
-  fontsize(size = 10, part = "all") %>%
-  width(j = 1, width = 1.6) %>%
-  width(j = 2:4, width = 1.3) %>%
-  width(j = 5, width = 0.6)
-save_as_docx(ft_desc,
-             path = "output/tables/s07_descriptive.docx")
-
 save_as_docx(tab_med, path = "output/tables/s07_results.docx")
 
-p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
-  geom_dag_label(aes(label = name), fill = "white", size = 4) +
-  theme_dag() +
-  scale_x_continuous(expand = expansion(mult = 0.2)) +
-  scale_y_continuous(expand = expansion(mult = 0.15))
-ggsave("output/figures/mediation_dag.png", p_dag,
-       width = 7, height = 5, dpi = 300)
 
-# End of practical
+# OPTIONAL: illustrate the decomposition
+
+# Check the total-association model without the mediator (path c)
+
+fit_c <- glm(lung_ca ~ stop_smoke + age + pack_yr + income_pc + asbestos,
+             family = binomial(), data = dat)
+summary(fit_c)
+
+# Logistic coefficients do not give the additive risk decomposition.
+
+# Decomposition check on the risk scale
+
+med$tau.coef                 # total
+med$z.avg + med$d.avg        # direct + indirect = total

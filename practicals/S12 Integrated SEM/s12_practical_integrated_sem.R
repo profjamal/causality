@@ -1,4 +1,5 @@
 # STAT 8311 | Practical 12: Integrated SEM
+# Main analysis: impute and check, fit and read two pooled SEMs, compare group paths, and interpret the diagrams.
 # Baseline cessation, sustained abstinence and later lung cancer.
 
 
@@ -230,7 +231,9 @@ tab_ca <- dat %>%
 tab_ca
 
 
-# 3d. Impute the missing cancer outcomes ----
+# Analysis 4. SEM analysis and interpretation ----
+
+# 4a. Impute and check the missing outcomes ----
 
 # Include the asbestos interactions and dependence indicators.
 # clinic is a factor so its numerical ID is not treated as a measurement.
@@ -256,10 +259,7 @@ imp$loggedEvents
 # MAR is a working assumption; these checks do not prove it.
 
 
-# Analysis 4. SEM analysis and interpretation ----
-
-
-# 4a. Model 1: overall cessation-cancer association; mediator omitted ----
+# 4b. Specify and fit Model 1 without the mediator ----
 
 mod0 <- '
   dep =~ cigs_day + urge + withdraw
@@ -271,67 +271,34 @@ mod0 <- '
 '
 
 
-# Fit Model 1 ----
+# Fit and read one pooled summary for Model 1 ----
 
 fit0 <- sem.mi(mod0, data = imp, group = "asbestos", group.equal = "loadings",
             ordered = c("stop_smoke", "lung_ca"), estimator = "WLSMV",
             auto.cov.y = FALSE)
-nobs(fit0, total = FALSE)
 sum0 <- summary(fit0, standardized = TRUE, ci = TRUE, fit.measures = TRUE,
                  pool.robust = TRUE)
 sum0
+
+# Read convergence across imputations, N, scaled fit indices and the group paths.
 
 # group fits No and Yes asbestos together. group.equal keeps loadings equal.
 # Comparable measurement is an assumption here; it needs checking in real work.
 
 
-# Present Model 1 estimates ----
-
-res0 <- parameterEstimates.mi(fit0) %>%
-  filter(lhs == "lung_ca", op == "~", rhs == "stop_smoke") %>%
-  mutate(Asbestos = c("No", "Yes")[group],
-         CI = paste(round(ci.lower, 3), "to", round(ci.upper, 3)),
-         p = style_pvalue(pvalue)) %>%
-  select(Asbestos, b = est, CI, p)
-
-tab_total <- flextable(res0) %>%
-  set_header_labels(b = "Probit coefficient", CI = "95% CI", p = "p-value") %>%
-  colformat_double(j = "b", digits = 3) %>%
-  autofit() %>%
-  set_table_properties(layout = "autofit", width = 1) %>%
-  add_footer_lines("Pooled across 20 imputations; mediator omitted. Adjusted for age, sex, baseline pack-years and annual income. Coefficients use the probit response scale.")
-tab_total
-
-# Negative b: higher cessation propensity is associated with lower cancer propensity.
-# These are probit associations, not ORs, risk differences or proven causal effects.
-
-
-# 4b. Test moderation: are the cessation-cancer paths equal? ----
+# 4c. Compare the cessation-cancer paths between asbestos groups ----
 
 # c0 is the No-asbestos path; c1 is the Yes-asbestos path.
 
 test_mod <- lavTestWald.mi(fit0, "c0 == c1")
 test_mod
 
-mod_res <- data.frame(Test = "Equal cessation-cancer paths",
-                      F = test_mod["F"], df1 = test_mod["df1"],
-                      df2 = test_mod["df2"],
-                      p = style_pvalue(test_mod["pvalue"]))
-
-tab_mod <- flextable(mod_res) %>%
-  set_header_labels(F = "Pooled Wald F", df1 = "Numerator df",
-                    df2 = "Denominator df", p = "p-value") %>%
-  colformat_double(j = c("F", "df2"), digits = 2) %>%
-  autofit() %>%
-  set_table_properties(layout = "autofit", width = 1)
-tab_mod
-
 # Small p: evidence that the paths differ on this model's probit scale.
 # Otherwise: insufficient evidence of a difference; do not claim equality.
 # Read both group estimates and CIs. Do not compare subgroup p-values.
 
 
-# 4c. Model 2: add the proposed abstinence pathway ----
+# 4d. Specify and fit Model 2 with the abstinence pathway ----
 
 mod1 <- '
   dep =~ cigs_day + urge + withdraw
@@ -344,35 +311,17 @@ mod1 <- '
 '
 
 
-# Fit Model 2 ----
+# Fit and read one pooled summary for Model 2 ----
 
 fit1 <- sem.mi(mod1, data = imp, group = "asbestos", group.equal = "loadings",
             ordered = c("stop_smoke", "abstinent", "lung_ca"),
             estimator = "WLSMV", auto.cov.y = FALSE)
-nobs(fit1, total = FALSE)
 sum1 <- summary(fit1, standardized = TRUE, ci = TRUE, fit.measures = TRUE,
                  pool.robust = TRUE)
 sum1
 
+# Read the same checks once for this model, then the two abstinence paths and CIs.
 
-# Present Model 2 paths ----
-
-res1 <- parameterEstimates.mi(fit1, standardized = TRUE) %>%
-  filter(op == "~", lhs %in% c("abstinent", "lung_ca"),
-         rhs %in% c("stop_smoke", "abstinent")) %>%
-  mutate(Asbestos = c("No", "Yes")[group], Path = paste(lhs, "~", rhs),
-         CI = paste(round(ci.lower, 3), "to", round(ci.upper, 3)),
-         p = style_pvalue(pvalue)) %>%
-  select(Asbestos, Path, b = est, CI, Std = std.all, p)
-
-tab_paths <- flextable(res1) %>%
-  set_header_labels(b = "Estimate (b)", CI = "95% CI for b",
-                    Std = "Standardised", p = "p-value") %>%
-  colformat_double(j = c("b", "Std"), digits = 3) %>%
-  autofit() %>%
-  set_table_properties(layout = "autofit", width = 1) %>%
-  add_footer_lines("b and its CI are unstandardised; Std = Std.all. Estimates and t-based CIs are pooled across 20 imputations. Ordered endogenous paths concern underlying response propensities.")
-tab_paths
 
 # Read stop_smoke -> abstinent, then abstinent -> lung_ca.
 # The stop_smoke -> lung_ca path now conditions on abstinence.
@@ -381,25 +330,9 @@ tab_paths
 # Do not subtract Model 2's probit coefficient from Model 1's as an indirect effect.
 
 
-# 4d. Check fit, then show the SEM estimates ----
+# 4e. Draw and interpret the SEM estimates ----
 
-fm0 <- sum0$fit[c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr")]
-fm1 <- sum1$fit[c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr")]
-
-fit_res <- data.frame(Model = c("1: Mediator omitted", "2: Abstinence pathway"),
-                      rbind(fm0, fm1), row.names = NULL)
-
-tab_fit <- flextable(fit_res) %>%
-  set_header_labels(cfi.scaled = "Scaled CFI", tli.scaled = "Scaled TLI",
-                    rmsea.scaled = "Scaled RMSEA", srmr = "SRMR") %>%
-  colformat_double(j = 2:5, digits = 3) %>%
-  autofit() %>%
-  set_table_properties(layout = "autofit", width = 1)
-tab_fit
-
-# Check that all 20 fits converged, then inspect estimates, loadings and fit.
-# The table uses pooled fit summaries, not averages of separate fit indices.
-# Good fit supports model compatibility; it does not establish causality.
+# The pooled summaries above already contain the convergence and fit information.
 
 # Show standardised estimates for both asbestos groups.
 
@@ -457,9 +390,6 @@ save_as_docx("Outcome observation status" = ft_obs,
              "Cohort" = ft_desc, "Cancer by asbestos" = ft_ca,
              path = "output/tables/s12_descriptive.docx")
 
-save_as_docx("Model 1" = tab_total, "Moderation test" = tab_mod,
-             "Model 2 paths" = tab_paths, "Model fit" = tab_fit,
-             path = "output/tables/s12_sem_results.docx")
 
 p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
   geom_dag_label(aes(label = name), fill = "white", size = 3) +
@@ -479,8 +409,88 @@ ggsave("output/figures/s12_imputation_trace.png", grid::grid.grabExpr(print(p_im
        width = 8, height = 5, dpi = 300, bg = "white")
 
 # Summary: distinguish adjustment, mediation, moderation and measurement.
-# End of guided practical
 
+
+# END OF MAIN PRACTICAL
+
+# OPTIONAL EXTRAS
+# The question can be answered without these sections. Run only those you need.
+
+
+# OPTIONAL: presentation tables from the existing pooled results
+
+# These tables format the summaries and group test already interpreted above.
+# They fit no new model and repeat no hypothesis test.
+
+# Present Model 1 estimates ----
+
+res0 <- parameterEstimates.mi(fit0) %>%
+  filter(lhs == "lung_ca", op == "~", rhs == "stop_smoke") %>%
+  mutate(Asbestos = c("No", "Yes")[group],
+         CI = paste(round(ci.lower, 3), "to", round(ci.upper, 3)),
+         p = style_pvalue(pvalue)) %>%
+  select(Asbestos, b = est, CI, p)
+
+tab_total <- flextable(res0) %>%
+  set_header_labels(b = "Probit coefficient", CI = "95% CI", p = "p-value") %>%
+  colformat_double(j = "b", digits = 3) %>%
+  autofit() %>%
+  set_table_properties(layout = "autofit", width = 1) %>%
+  add_footer_lines("Pooled across 20 imputations; mediator omitted. Adjusted for age, sex, baseline pack-years and annual income. Coefficients use the probit response scale.")
+tab_total
+
+mod_res <- data.frame(Test = "Equal cessation-cancer paths",
+                      F = test_mod["F"], df1 = test_mod["df1"],
+                      df2 = test_mod["df2"],
+                      p = style_pvalue(test_mod["pvalue"]))
+
+tab_mod <- flextable(mod_res) %>%
+  set_header_labels(F = "Pooled Wald F", df1 = "Numerator df",
+                    df2 = "Denominator df", p = "p-value") %>%
+  colformat_double(j = c("F", "df2"), digits = 2) %>%
+  autofit() %>%
+  set_table_properties(layout = "autofit", width = 1)
+tab_mod
+
+# Present Model 2 paths ----
+
+res1 <- parameterEstimates.mi(fit1, standardized = TRUE) %>%
+  filter(op == "~", lhs %in% c("abstinent", "lung_ca"),
+         rhs %in% c("stop_smoke", "abstinent")) %>%
+  mutate(Asbestos = c("No", "Yes")[group], Path = paste(lhs, "~", rhs),
+         CI = paste(round(ci.lower, 3), "to", round(ci.upper, 3)),
+         p = style_pvalue(pvalue)) %>%
+  select(Asbestos, Path, b = est, CI, Std = std.all, p)
+
+tab_paths <- flextable(res1) %>%
+  set_header_labels(b = "Estimate (b)", CI = "95% CI for b",
+                    Std = "Standardised", p = "p-value") %>%
+  colformat_double(j = c("b", "Std"), digits = 3) %>%
+  autofit() %>%
+  set_table_properties(layout = "autofit", width = 1) %>%
+  add_footer_lines("b and its CI are unstandardised; Std = Std.all. Estimates and t-based CIs are pooled across 20 imputations. Ordered endogenous paths concern underlying response propensities.")
+tab_paths
+
+fm0 <- sum0$fit[c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr")]
+fm1 <- sum1$fit[c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr")]
+
+fit_res <- data.frame(Model = c("1: Mediator omitted", "2: Abstinence pathway"),
+                      rbind(fm0, fm1), row.names = NULL)
+
+tab_fit <- flextable(fit_res) %>%
+  set_header_labels(cfi.scaled = "Scaled CFI", tli.scaled = "Scaled TLI",
+                    rmsea.scaled = "Scaled RMSEA", srmr = "SRMR") %>%
+  colformat_double(j = 2:5, digits = 3) %>%
+  autofit() %>%
+  set_table_properties(layout = "autofit", width = 1)
+tab_fit
+
+save_as_docx("Model 1" = tab_total, "Moderation test" = tab_mod,
+             "Model 2 paths" = tab_paths, "Model fit" = tab_fit,
+             path = "output/tables/s12_sem_results.docx")
+
+
+# OPTIONAL: challenge the conclusion
 
 # Final exercise: challenge the causal conclusion ----
 

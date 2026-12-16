@@ -1,4 +1,5 @@
 # STAT 8311 | S00: Revision of R for Statistical Analysis
+# Main analysis: describe the sample, compare characteristics by BP status, and answer the question.
 
 
 # SETUP
@@ -19,16 +20,13 @@ dir.create("output/figures")
 # Setup 2. Install and load packages
 
 # Install once if needed:
-# install.packages(c("dplyr", "labelled", "ggplot2", "gtsummary", "flextable", "writexl", "dagitty", "ggdag"))
+# install.packages(c("dplyr", "labelled", "ggplot2", "gtsummary", "flextable"))
 
 library(dplyr)
 library(labelled)
 library(ggplot2)
 library(gtsummary)
 library(flextable)
-library(writexl)
-library(dagitty)
-library(ggdag)
 
 
 # Setup 3. Import the raw data: dat_ori
@@ -87,7 +85,6 @@ head(dat, 10)
 
 # Question: Which characteristics are associated with high BP in this sample?
 # Compare age, sex, exercise, smoking and BMI status by BP status.
-# This revision examines associations; it does not estimate causal effects.
 # PECO-T describes this cross-sectional association question.
 # P: Health Status survey participants.
 # E: Age, sex, exercise, smoking and BMI status.
@@ -97,34 +94,17 @@ head(dat, 10)
 #
 # Describe the Health Status sample, then compare characteristics by BP status.
 # Use mean (SD) for roughly symmetric continuous data and n (%) for categories.
-# Bivariable results describe unadjusted associations, not causal effects.
 
 
-# Analysis 2. DAG and adjustment plan
+# Analysis 2. Analysis plan
 
-# Illustrative structure for an exercise-BP causal question in a future study.
-# C represents age and sex, possible common causes of exercise and BP.
-# This cross-sectional revision reports unadjusted associations, not causal effects.
-
-dag <- dagitty('dag {
-  ex [exposure, pos="0,0"]
-  bp [outcome, pos="4,0"]
-  C [pos="2,2"]
-  C -> ex
-  C -> bp
-  ex -> bp
-}')
-plot(dag)
-adjustmentSets(dag)
-
-# The suggested set is C under this simplified structure.
-# We do not fit an adjusted causal model in this revision.
+# Describe the sample, then compare each characteristic by BP status.
+# The main question concerns associations; a causal DAG exercise is optional below.
 
 
-# Analysis 3. Descriptive analysis and presentation table
+# Analysis 3. Describe the sample
 
-# Check distributions, describe the sample and make simple plots.
-# Then compare age and categorical characteristics by BP status.
+# Check the age distribution and describe the sample before comparing BP groups.
 # Use a t-test for age and Fisher's exact test for categorical variables.
 
 
@@ -163,13 +143,7 @@ tab
 # Analysis 4. Analysis and interpretation
 
 
-# 4a. Make simple plots with ggplot2
-
-p_ex <- ggplot(dat, aes(ex)) +
-  geom_bar(fill = "steelblue") +
-  labs(x = "Exercise level", y = "Count") +
-  theme_minimal()
-p_ex
+# 4a. Compare systolic BP across exercise groups
 
 p_sbp <- ggplot(dat, aes(ex, sbp)) +
   geom_boxplot(fill = "lightblue") +
@@ -177,15 +151,7 @@ p_sbp <- ggplot(dat, aes(ex, sbp)) +
   theme_minimal()
 p_sbp
 
-p_age_sbp <- ggplot(dat, aes(age, sbp)) +
-  geom_point() +
-  labs(x = "Age (years)", y = "Systolic BP (mmHg)") +
-  theme_minimal()
-p_age_sbp
-
-# Read the units, denominator and missing counts before comparing summaries.
-# The normal curve is a guide; a single plot does not prove normality.
-# Compare patterns in the plots with the numerical summaries.
+# 4b. Compare characteristics by BP status
 
 # Objective: examine how age, sex, exercise, smoking and BMI status
 # are each associated with high BP status.
@@ -225,10 +191,7 @@ tab_bp
 
 ft1 <- as_flex_table(tab)
 save_as_docx("Participant characteristics" = ft1,
-             path = "output/tables/revision_tables.docx",
-             pr_section = officer::prop_section(
-               page_margins = officer::page_mar(top = 0.6, bottom = 0.6)
-             ))
+             path = "output/tables/revision_tables.docx")
 
 # Save the bivariable table after viewing it in RStudio.
 
@@ -236,18 +199,63 @@ ft_bp <- as_flex_table(tab_bp)
 save_as_docx("Characteristics by blood pressure status" = ft_bp,
              path = "output/tables/revision_bp_bivariable.docx")
 
-# Excel stores the displayed table as rows and columns.
-
-write_xlsx(as_tibble(tab), "output/tables/table1.xlsx")
-write_xlsx(as_tibble(tab_bp), "output/tables/table2.xlsx")
-
 ggsave("output/figures/age.png", p_age, width = 6, height = 4, dpi = 300)
-ggsave("output/figures/exercise.png", p_ex, width = 6, height = 4, dpi = 300)
 ggsave("output/figures/sbp_exercise.png", p_sbp, width = 6, height = 4, dpi = 300)
-ggsave("output/figures/age_sbp.png", p_age_sbp, width = 6, height = 4, dpi = 300)
 write.csv(dat, "data/health_clean.csv", row.names = FALSE)
 
 # In RStudio's Files pane, open output > tables or output > figures.
+
+
+# END OF MAIN PRACTICAL
+
+# OPTIONAL EXTRAS
+# The question can be answered without these sections. Run only those you need.
+
+
+# OPTIONAL: additional simple plots
+
+p_ex <- ggplot(dat, aes(ex)) +
+  geom_bar(fill = "steelblue") +
+  labs(x = "Exercise level", y = "Count") +
+  theme_minimal()
+p_ex
+
+p_age_sbp <- ggplot(dat, aes(age, sbp)) +
+  geom_point() +
+  labs(x = "Age (years)", y = "Systolic BP (mmHg)") +
+  theme_minimal()
+p_age_sbp
+
+ggsave("output/figures/exercise.png", p_ex, width = 6, height = 4, dpi = 300)
+ggsave("output/figures/age_sbp.png", p_age_sbp, width = 6, height = 4, dpi = 300)
+
+
+# OPTIONAL: a DAG for a future causal study
+
+# Install once if needed: install.packages(c("dagitty", "ggdag"))
+library(dagitty)
+library(ggdag)
+
+# Illustrate a causal question with a DAG
+
+# Illustrative structure for an exercise-BP causal question in a future study.
+# C represents age and sex, possible common causes of exercise and BP.
+# This cross-sectional revision reports unadjusted associations, not causal effects.
+
+dag <- dagitty('dag {
+  ex [exposure, pos="0,0"]
+  bp [outcome, pos="4,0"]
+  C [pos="2,2"]
+  C -> ex
+  C -> bp
+  ex -> bp
+}')
+plot(dag)
+adjustmentSets(dag)
+
+# The suggested set is C under this simplified structure.
+# We do not fit an adjusted causal model in this revision.
+
 
 p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
   geom_dag_label(aes(label = name), fill = "white", size = 4) +
@@ -255,5 +263,3 @@ p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
   scale_x_continuous(expand = expansion(mult = 0.25)) +
   scale_y_continuous(expand = expansion(mult = 0.15))
 ggsave("output/figures/revision_dag.png", p_dag, width = 7, height = 5, dpi = 300)
-
-# End of practical

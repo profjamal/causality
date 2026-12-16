@@ -1,4 +1,5 @@
 # STAT 8311 | Session 6: Measurement Error and Information Bias
+# Main analysis: create a recorded exposure, check its accuracy, compare two adjusted models, and conclude.
 
 
 # SETUP
@@ -191,10 +192,10 @@ acc <- data.frame(
   observed = c(mean(dat$smoke_rec[dat$stop_smoke == "Stopped smoking"] == "Stopped smoking"),
                mean(dat$smoke_rec[dat$stop_smoke == "Continued smoking"] == "Continued smoking"))
 )
-acc
 
 
-# 4c. Display sensitivity and specificity
+# Present the accuracy results
+# This table formats the accuracy values just calculated; it is not another test.
 
 ft1 <- flextable(acc) %>%
   set_header_labels(measure = "Measure", assumed = "Assumed", observed = "Observed") %>%
@@ -205,22 +206,7 @@ ft1
 # Expect observed values close to 0.80 and 0.90, not exactly equal.
 # Random sampling creates some variation around the assumed probabilities.
 
-# Descriptive check 3: check recording accuracy within cancer groups.
-
-by_ca <- dat %>%
-  group_by(lung_ca) %>%
-  summarise(n = n(),
-            se = mean(smoke_rec[stop_smoke == "Stopped smoking"] == "Stopped smoking"),
-            sp = mean(smoke_rec[stop_smoke == "Continued smoking"] == "Continued smoking"), .groups = "drop")
-by_ca
-
-# lung_ca is labelled No / Yes.
-# The simulation uses the SAME accuracy probabilities for both groups.
-# Observed rates can differ by chance; that alone does not make the mechanism
-# differential. Here recording is independent of cancer given original status.
-
-
-# 4d. Fit TWO comparable adjusted models
+# 4c. Fit the original-status and recorded-status models
 
 # Identify clinics once; use the same participants in both models.
 
@@ -240,7 +226,7 @@ fit1 <- svyglm(lung_ca ~ smoke_rec + age + sex + pack_yr + income_pc,
 # The original-status model is a BENCHMARK, not the true causal effect.
 
 
-# 4e. Display and compare the two exposure ORs
+# 4d. Read the two exposure ORs and their CIs
 
 # svyglm accounts for people sharing a clinic; no helper file is needed.
 
@@ -252,22 +238,10 @@ tab <- tbl_stack(list(t0, t1), group_header = c(
   "Original simulated status", "Imperfect recorded status"))
 tab
 
-# Read both ORs and their 95% CIs. Null = 1; OR < 1 means lower cancer ODDS.
-# Is the recorded-status estimate closer to 1 than the benchmark?
-# This example illustrates attenuation, not a universal rule about error.
-# A small p-value does not establish accurate measurement or a causal effect.
-# These CIs account for clinic dependence under each model; they do not correct
-# misclassification or include uncertainty about the assumed sensitivity/sp.
-# Do not infer a formal difference between estimates from overlap of their CIs.
-
-# Compare the ORs with 1 and with each other, considering both CIs.
-# A recorded OR closer to 1 illustrates attenuation here, not a universal rule.
-# Statistical significance does not establish accurate measurement.
-# CI overlap is not a formal test of the difference between the two estimates.
-
-# If recording is inaccurate, improve measurement or seek validation data.
-# In real work, justify sensitivity/specificity and their possible uncertainty.
-# Do not replace recorded values with unavailable true values in an actual study.
+# OR < 1 means lower cancer odds. Is the recorded-status OR closer to 1?
+# The comparison illustrates attenuation in this dataset; error can behave differently.
+# These CIs allow for shared clinics and treat the assumed recording accuracy as fixed.
+# In research, improve recording or obtain validation data when accuracy is doubtful.
 
 
 # Analysis 5. Suggested methods and results
@@ -295,14 +269,8 @@ save_as_docx("Cohort characteristics" = as_flex_table(desc),
              "Cessation recording accuracy" = ft1,
              "Original and recorded cessation associations" = ft2,
              path = "output/tables/s06_results.docx")
-writexl::write_xlsx(list(models = as_tibble(tab), accuracy = acc,
-                         by_cancer = by_ca, counts = as.data.frame(ct)),
-                    "output/tables/s06_results.xlsx")
-capture.output(summary(fit0), file = "output/s06_original_model.txt")
-capture.output(summary(fit1), file = "output/s06_recorded_model.txt")
 
 # Open output/tables/s06_results.docx. Rerunning updates it automatically.
-# Excel sheets contain the displayed model table, accuracy checks and counts.
 
 ggsave("output/figures/s06_dag.png",
        plot = ggdag(dag, node = FALSE, text = FALSE) +
@@ -312,4 +280,25 @@ ggsave("output/figures/s06_dag.png",
          scale_y_continuous(expand = expansion(mult = 0.15)),
        width = 7, height = 5, dpi = 300)
 
-# End of practical
+
+# END OF MAIN PRACTICAL
+
+# OPTIONAL EXTRAS
+# The question can be answered without these sections. Run only those you need.
+
+
+# OPTIONAL: inspect recording accuracy within cancer groups
+
+# Descriptive check 3: check recording accuracy within cancer groups.
+
+by_ca <- dat %>%
+  group_by(lung_ca) %>%
+  summarise(n = n(),
+            se = mean(smoke_rec[stop_smoke == "Stopped smoking"] == "Stopped smoking"),
+            sp = mean(smoke_rec[stop_smoke == "Continued smoking"] == "Continued smoking"), .groups = "drop")
+by_ca
+
+# lung_ca is labelled No / Yes.
+# The simulation uses the SAME accuracy probabilities for both groups.
+# Observed rates can differ by chance; that alone does not make the mechanism
+# differential. Here recording is independent of cancer given original status.

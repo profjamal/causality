@@ -1,4 +1,5 @@
 # STAT 8311 | Session 11: Structural Equation Modelling
+# Main analysis: specify mod, fit with sem(), draw with semPaths(), then read summary(fit).
 # Nicotine dependence is represented by three indicators and related to cessation.
 
 
@@ -193,7 +194,48 @@ summary(fit, standardized = TRUE, fit.measures = TRUE, rsquare = TRUE,
 # For model fit, read the Scaled column where available.
 
 
-# Presentation tables for display and Word export
+# Analysis 5. Suggested methods and results
+
+# Missing data: Report missing counts/percentages and affected participants.
+# The setup checks found no missing selected values, so all participants were used.
+# No records were removed because of missing values in unselected columns.
+# Methods: Describe indicators, structural paths, WLSMV and model-fit assessment.
+# Results: Report fit indices, loadings and the dependence–cessation path with its CI.
+
+
+# Analysis 6. Conclusion: answer the question
+
+# Higher dependence was associated with __ cessation propensity, accounting for age and income.
+# Baseline data do not establish that reducing dependence would cause cessation.
+
+# Analysis 7. Save tables and figures
+
+save_as_docx(tab_miss, path = "output/tables/s11_missing_data.docx")
+
+ft_desc <- as_flex_table(tab_desc) %>%
+  fontsize(size = 10, part = "all") %>%
+  set_table_properties(layout = "autofit", width = 1)
+save_as_docx(ft_desc, path = "output/tables/s11_descriptive.docx")
+p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
+  geom_dag_label(aes(label = name), fill = "white", size = 3.5) +
+  theme_dag() +
+  scale_x_continuous(expand = expansion(mult = 0.2)) +
+  scale_y_continuous(expand = expansion(mult = 0.15))
+ggsave("output/figures/s11_structure.png", p_dag, width = 10, height = 7, dpi = 300)
+
+p_sem <- qgraph::qgraph(p_sem, filetype = "png", filename = "output/figures/s11_sem_estimates",
+               width = 10, height = 7)
+
+# Summary: specify, fit and draw, then interpret and answer the question.
+
+
+# END OF MAIN PRACTICAL
+
+# OPTIONAL EXTRAS
+# The question can be answered without these sections. Run only those you need.
+
+
+# OPTIONAL: presentation tables for display and Word export
 
 # The summary above is sufficient for interpretation.
 # These tables format the same results; no model is fitted or tested again.
@@ -227,39 +269,5 @@ tab_sem <- flextable(res) %>%
 tab_sem
 
 
-# Analysis 5. Suggested methods and results
-
-# Missing data: Report missing counts/percentages and affected participants.
-# The setup checks found no missing selected values, so all participants were used.
-# No records were removed because of missing values in unselected columns.
-# Methods: Describe indicators, structural paths, WLSMV and model-fit assessment.
-# Results: Report fit indices, loadings and the dependence–cessation path with its CI.
-
-
-# Analysis 6. Conclusion: answer the question
-
-# Higher dependence was associated with __ cessation propensity, accounting for age and income.
-# Baseline data do not establish that reducing dependence would cause cessation.
-
-# Analysis 7. Save tables and figures
-
-save_as_docx(tab_miss, path = "output/tables/s11_missing_data.docx")
-
-ft_desc <- as_flex_table(tab_desc) %>%
-  fontsize(size = 10, part = "all") %>%
-  set_table_properties(layout = "autofit", width = 1)
-save_as_docx(ft_desc, path = "output/tables/s11_descriptive.docx")
 save_as_docx("Model fit" = tab_fit, "Loadings and paths" = tab_sem,
              path = "output/tables/s11_sem_results.docx")
-p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
-  geom_dag_label(aes(label = name), fill = "white", size = 3.5) +
-  theme_dag() +
-  scale_x_continuous(expand = expansion(mult = 0.2)) +
-  scale_y_continuous(expand = expansion(mult = 0.15))
-ggsave("output/figures/s11_structure.png", p_dag, width = 10, height = 7, dpi = 300)
-
-p_sem <- qgraph::qgraph(p_sem, filetype = "png", filename = "output/figures/s11_sem_estimates",
-               width = 10, height = 7)
-
-# Summary: specify, fit and draw, then interpret and answer the question.
-# End of practical

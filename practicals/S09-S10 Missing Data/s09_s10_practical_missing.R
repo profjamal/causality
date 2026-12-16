@@ -1,4 +1,5 @@
 # STAT 8311 | Sessions 9 and 10: Missing Data
+# Main analysis: describe missingness, compare complete cases, observation weighting and pooled imputation results.
 
 
 # SETUP ----
@@ -20,7 +21,7 @@ dir.create("output/figures")
 
 # Install once if needed:
 # install.packages(c("dplyr", "labelled", "ggplot2", "gtsummary", "flextable", "mice",
-#                    "writexl", "survey", "dagitty", "ggdag"))
+#                    "survey", "dagitty", "ggdag"))
 
 library(dplyr)
 library(labelled)
@@ -28,7 +29,6 @@ library(ggplot2)
 library(gtsummary)
 library(flextable)
 library(mice)
-library(writexl)
 library(survey)
 library(dagitty)
 library(ggdag)
@@ -182,18 +182,6 @@ tab_desc <- tbl_summary(
 tab_desc
 
 
-miss <- dat %>%
-  group_by(stop_smoke) %>%
-  summarise(n = n(), missing = sum(obs == 0),
-            missing_pct = 100 * mean(obs == 0), .groups = "drop")
-miss
-
-p1 <- ggplot(miss, aes(x = stop_smoke, y = missing_pct)) +
-  geom_col(fill = "steelblue") +
-  labs(x = "Baseline smoking status", y = "Cancer outcomes missing (%)") +
-  theme_minimal()
-p1
-
 # MCAR: missingness is independent of observed and unseen information.
 # MAR: given observed predictors, missingness is independent of the unseen outcome.
 # MNAR: dependence on unseen information remains after using observed predictors.
@@ -217,7 +205,6 @@ des_cc <- svydesign(ids = ~clinic, weights = ~1, data = dat_cc)
 fit_cc <- svyglm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
                  family = quasibinomial(), design = des_cc)
 
-summary(fit_cc)
 
 t_cc <- tbl_regression(fit_cc, exponentiate = TRUE, include = stop_smoke,
                        show_single_row = stop_smoke) %>%
@@ -248,7 +235,6 @@ des_wt <- svydesign(ids = ~clinic, weights = ~wt, data = dat_cc)
 fit_wt <- svyglm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
                  family = quasibinomial(), design = des_wt)
 
-summary(fit_wt)
 
 t_wt <- tbl_regression(fit_wt, exponentiate = TRUE, include = stop_smoke,
                        show_single_row = stop_smoke) %>%
@@ -303,8 +289,6 @@ for (i in seq_len(imp$m)) {
 # Pool the coefficients and uncertainty, not the datasets or ORs.
 
 fit_mi <- as.mira(fits)
-pooled <- pool(fit_mi)
-summary(pooled, conf.int = TRUE, exponentiate = TRUE)
 
 
 t_mi <- tbl_regression(fit_mi, exponentiate = TRUE, include = stop_smoke,
@@ -312,7 +296,8 @@ t_mi <- tbl_regression(fit_mi, exponentiate = TRUE, include = stop_smoke,
   modify_caption("Multiple imputation: cessation vs continued smoking")
 t_mi
 
-# gtsummary pools the imputation results automatically.
+# tbl_regression(fit_mi) pools coefficients and uncertainty using Rubin's rules.
+# This is the MI result; a second pool()/summary() display is unnecessary.
 # Twenty imputations are for class; check adequacy and stability in real work.
 
 
@@ -323,33 +308,6 @@ t_mi
 # Similar estimates do not establish MAR or remove unmeasured confounding.
 # Choose a method using the design, missingness reasons and diagnostic checks.
 # If MAR is doubtful, state that limitation in the conclusion.
-
-
-# 4e. OPTIONAL: combine the three tables for presentation ----
-
-# The three tables above are sufficient for interpretation. Skip to Analysis 5
-# if you do not need one combined table. No models are refitted here.
-
-res <- bind_rows(t_cc$table_body, t_wt$table_body, t_mi$table_body) %>%
-  filter(!is.na(estimate)) %>%
-  mutate(Method = c("Complete cases", "Observation weighted", "Multiple imputation"),
-         N = c(nrow(dat_cc), nrow(dat_cc), nrow(dat)),
-         OR_CI = sprintf("%.2f (%.2f–%.2f)", estimate, conf.low, conf.high),
-         p = style_pvalue(p.value, digits = 2)) %>%
-  select(Method, N, OR_CI, p)
-
-tab_compare <- flextable(res) %>%
-  set_header_labels(N = "Analysed n", OR_CI = "Adjusted OR (95% CI)", p = "p-value") %>%
-  autofit() %>%
-  set_table_properties(layout = "autofit", width = 1) %>%
-  add_footer_lines(c(
-    "Cessation vs continued smoking. All models adjust for age, sex, pack-years and annual income.",
-    "Uncertainty allows for shared clinics; MI uses Rubin pooling. Its n includes imputed cancer outcomes.",
-    "OR = odds ratio; CI = confidence interval."
-  ))
-tab_compare
-
-# End of optional presentation table
 
 
 # Analysis 5. Suggested methods and results ----
@@ -388,25 +346,6 @@ save_as_docx("Characteristics by outcome observation" = ft_desc,
              "Multiple imputation" = ft_mi,
              path = "output/tables/s09_s10_results.docx")
 
-# Optional: save the combined table only if you ran step 4e.
-# save_as_docx(tab_compare, path = "output/tables/s09_s10_comparison.docx")
-
-write_xlsx(list(complete_cases = as_tibble(t_cc),
-                observation_weighted = as_tibble(t_wt),
-                multiple_imputation = as_tibble(t_mi), missingness = miss),
-           "output/tables/s09_s10_results.xlsx")
-
-capture.output(summary(fit_obs), file = "output/s09_s10_observation_model.txt")
-capture.output(summary(fit_cc), file = "output/s09_s10_complete_case.txt")
-capture.output(summary(fit_wt), file = "output/s09_s10_weighted.txt")
-capture.output(summary(imp), file = "output/s09_s10_imputation.txt")
-capture.output(summary(pooled, conf.int = TRUE, exponentiate = TRUE),
-               file = "output/s09_s10_pooled.txt")
-
-ggsave("output/figures/s09_s10_missing.png", p1,
-       width = 6, height = 4, dpi = 300)
-
-
 ggsave("output/figures/s09_s10_imputation_trace.png",
        grid::grid.grabExpr(print(p2), width = 7, height = 4),
        width = 7, height = 4, dpi = 300, bg = "white")
@@ -419,4 +358,50 @@ p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
   scale_y_continuous(expand = expansion(mult = 0.15))
 ggsave("output/figures/s09_s10_dag.png", p_dag, width = 7, height = 5, dpi = 300)
 
-# End of practical
+
+# END OF MAIN PRACTICAL
+
+# OPTIONAL EXTRAS
+# The question can be answered without these sections. Run only those you need.
+
+
+# OPTIONAL: a plot of missingness by smoking group
+
+miss <- dat %>%
+  group_by(stop_smoke) %>%
+  summarise(n = n(), missing = sum(obs == 0),
+            missing_pct = 100 * mean(obs == 0), .groups = "drop")
+miss
+
+p1 <- ggplot(miss, aes(x = stop_smoke, y = missing_pct)) +
+  geom_col(fill = "steelblue") +
+  labs(x = "Baseline smoking status", y = "Cancer outcomes missing (%)") +
+  theme_minimal()
+p1
+
+ggsave("output/figures/s09_s10_missing.png", p1,
+       width = 6, height = 4, dpi = 300)
+
+
+# OPTIONAL: combine the three existing result tables
+
+res <- bind_rows(t_cc$table_body, t_wt$table_body, t_mi$table_body) %>%
+  filter(!is.na(estimate)) %>%
+  mutate(Method = c("Complete cases", "Observation weighted", "Multiple imputation"),
+         N = c(nrow(dat_cc), nrow(dat_cc), nrow(dat)),
+         OR_CI = sprintf("%.2f (%.2f–%.2f)", estimate, conf.low, conf.high),
+         p = style_pvalue(p.value, digits = 2)) %>%
+  select(Method, N, OR_CI, p)
+
+tab_compare <- flextable(res) %>%
+  set_header_labels(N = "Analysed n", OR_CI = "Adjusted OR (95% CI)", p = "p-value") %>%
+  autofit() %>%
+  set_table_properties(layout = "autofit", width = 1) %>%
+  add_footer_lines(c(
+    "Cessation vs continued smoking. All models adjust for age, sex, pack-years and annual income.",
+    "Uncertainty allows for shared clinics; MI uses Rubin pooling. Its n includes imputed cancer outcomes.",
+    "OR = odds ratio; CI = confidence interval."
+  ))
+tab_compare
+
+save_as_docx(tab_compare, path = "output/tables/s09_s10_comparison.docx")
