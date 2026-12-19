@@ -3,10 +3,10 @@
 # Descriptive tables are required; other presentation tables are optional.
 
 
-# SETUP
+# SETUP ----
 
 
-# Setup 1. Set the working directory and create folders
+# Setup 1. Set the working directory and create folders ----
 
 # Edit and run this line for your own practical folder:
 # setwd("~/STAT8311/S00 Revision")
@@ -18,7 +18,7 @@ dir.create("output/tables")
 dir.create("output/figures")
 
 
-# Setup 2. Install and load packages
+# Setup 2. Install and load packages ----
 
 # Install once if needed:
 # install.packages(c("dplyr", "labelled", "ggplot2", "gtsummary", "flextable"))
@@ -30,7 +30,7 @@ library(gtsummary)
 library(flextable)
 
 
-# Setup 3. Import the raw data: dat_ori
+# Setup 3. Import the raw data: dat_ori ----
 
 url <- "https://raw.githubusercontent.com/profjamal/biostatistics/main/healthstatus.csv"
 
@@ -38,14 +38,14 @@ dat_ori <- read.csv(url)
 
 # Offline: replace the line above with dat_ori <- read.csv("data/healthstatus.csv")
 
-# Setup 4. Select and rename variables: dat
+# Setup 4. Select and rename variables: dat ----
 
 dat <- dat_ori %>%
   select(id, age, sex, ex = exercise, smk = smoking,
          weight_kg = wt, height_cm = ht, sbp, dbp)
 
 
-# Setup 5. Set variable labels, values and factor levels: dat
+# Setup 5. Set variable labels, values and factor levels: dat ----
 
 dat <- dat %>%
   mutate(
@@ -81,10 +81,10 @@ var_label(dat) <- list(
 head(dat, 10)
 
 
-# ANALYSIS
+# CAUSAL THINKING ----
 
 
-# Analysis 1. Question and PICO-T
+# 1. State the question using PECO-T ----
 
 # Question: Which characteristics are associated with high BP in this sample?
 # Compare age, sex, exercise, smoking and BMI status by BP status.
@@ -99,19 +99,22 @@ head(dat, 10)
 # Use mean (SD) for roughly symmetric continuous data and n (%) for categories.
 
 
-# Analysis 2. Analysis plan
+# 2. Plan the analysis ----
 
 # Describe the sample, then compare each characteristic by BP status.
 # The main question concerns associations; a causal DAG exercise is optional below.
 
 
-# Analysis 3. Describe the sample
+# ANALYSIS ----
+
+
+# 1. Describe the data ----
 
 # Check the age distribution and describe the sample before comparing BP groups.
 # Use a t-test for age and Fisher's exact test for categorical variables.
 
 
-# 3a. Check the shape of age before choosing a summary
+# 1a. Check the shape of age before choosing a summary ----
 
 # The line is a normal curve with the same mean and SD as the observed ages.
 
@@ -130,7 +133,7 @@ p_age
 # for clearly skewed data, use median (Q1, Q3).
 
 
-# 3b. Describe the sample using gtsummary
+# 1b. Describe the sample using gtsummary ----
 
 # For the supplied data, use mean (SD) for age, BMI and BP readings.
 # Categorical variables use counts and percentages: n (%).
@@ -145,10 +148,10 @@ tab <- dat %>%
 tab
 
 
-# Analysis 4. Analysis and interpretation
+# 2. Compare and interpret the BP groups ----
 
 
-# 4a. Compare systolic BP across exercise groups
+# 2a. Compare systolic BP across exercise groups ----
 
 p_sbp <- ggplot(dat, aes(ex, sbp)) +
   geom_boxplot(fill = "lightblue") +
@@ -157,7 +160,7 @@ p_sbp <- ggplot(dat, aes(ex, sbp)) +
 
 p_sbp
 
-# 4b. Compare characteristics by BP status
+# 2b. Compare characteristics by BP status ----
 
 # Objective: examine how age, sex, exercise, smoking and BMI status
 # are each associated with high BP status.
@@ -179,20 +182,23 @@ tab_bp
 # A non-significant result does not establish equal groups.
 
 
-# Analysis 5. Suggested methods and results
+# REPORTING ----
+
+
+# 1. Report the methods and results ----
 
 # Methods: Describe participants, BP/BMI definitions, summaries and tests.
 # Results: N = __; high BP = __ (__%). Describe the main group differences.
 
 
-# Analysis 6. Conclusion: answer the question
+# 2. Answer the opening question ----
 
 # Conclusion (answer the question): High BP was associated with __ in this sample.
 # For __, the comparison was uncertain. These unadjusted, cross-sectional
 # comparisons do not establish which characteristics cause high BP.
 
 
-# Analysis 7. Save tables and figures
+# 3. Save tables and figures ----
 
 # Convert the tables for Word. The path gives the folder and filename.
 

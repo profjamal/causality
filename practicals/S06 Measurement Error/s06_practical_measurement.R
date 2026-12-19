@@ -3,10 +3,10 @@
 # Descriptive tables are required; other presentation tables are optional.
 
 
-# SETUP
+# SETUP ----
 
 
-# Setup 1. Set the working directory and create folders
+# Setup 1. Set the working directory and create folders ----
 
 # Edit and run this line for your own practical folder:
 # setwd("~/STAT8311/S06 Measurement Error")
@@ -18,7 +18,7 @@ dir.create("output/tables")
 dir.create("output/figures")
 
 
-# Setup 2. Install and load packages
+# Setup 2. Install and load packages ----
 
 # Install once if needed:
 # install.packages(c("dplyr", "labelled", "ggplot2", "dagitty", "ggdag", "gtsummary",
@@ -34,7 +34,7 @@ library(gtsummary)
 library(survey)
 
 
-# Setup 3. Import the raw data: dat_ori
+# Setup 3. Import the raw data: dat_ori ----
 
 url <- paste0(
   "https://raw.githubusercontent.com/profjamal/causality/main/",
@@ -45,7 +45,7 @@ dat_ori <- read.csv(url)
 
 # Offline: dat_ori <- read.csv("data/smoking_cohort.csv")
 
-# Setup 4. Select and rename variables: dat
+# Setup 4. Select and rename variables: dat ----
 
 # stop_smoke: seven-day abstinence at baseline (1) vs smoking (0).
 # Later relapse or quitting is possible.
@@ -57,7 +57,7 @@ dat <- dat_ori %>%
                 age, sex, pack_yr, income_pc, clinic = clinic_id)
 
 
-# Setup 5. Set variable labels, values and factor levels: dat
+# Setup 5. Set variable labels, values and factor levels: dat ----
 
 dat <- dat %>%
   mutate(
@@ -83,10 +83,10 @@ var_label(dat) <- list(
 head(dat, 10)
 
 
-# ANALYSIS
+# CAUSAL THINKING ----
 
 
-# Analysis 1. Question and PICO-T
+# 1. State the causal question using PICO-T ----
 
 # Causal question: Among people aged 30–65 with a smoking history in the teaching clinic
 # cohort, would baseline cessation, compared with continued smoking, reduce lung cancer
@@ -104,7 +104,7 @@ head(dat, 10)
 # Sensitivity and specificity describe accuracy; narrow CIs do not remove bias.
 
 
-# Analysis 2. DAG and adjustment plan
+# 2. DAG, adjustment and analysis plan ----
 
 # Create a recorded measure using stated accuracy assumptions, check it,
 # then compare equally adjusted models using original and recorded exposure.
@@ -134,7 +134,10 @@ adjustmentSets(dag)
 # The recorded label does not cause cancer; the original exposure may affect it.
 
 
-# Analysis 3. Descriptive analysis and presentation table
+# ANALYSIS ----
+
+
+# 1. Describe the data ----
 
 # Describe the cohort before introducing recording error.
 
@@ -150,10 +153,10 @@ desc
 # Compare the groups; these summaries do not select adjustment variables.
 
 
-# Analysis 4. Analysis and interpretation
+# 2. Assess measurement error and interpret the models ----
 
 
-# 4a. Create an imperfect recorded measure
+# 2a. Create an imperfect recorded measure ----
 
 # Sensitivity: chance of recording cessation among people who achieved it.
 # Specificity: chance of recording continued smoking among those still smoking.
@@ -181,7 +184,7 @@ var_label(dat) <- list(
 # The original dat_ori and its CSV remain unchanged; smoke_rec is added to dat.
 
 
-# 4b. Compare recorded and original exposure
+# 2b. Compare recorded and original exposure ----
 
 # Descriptive check 1: compare original and recorded cessation status.
 
@@ -204,7 +207,7 @@ c(Sensitivity = se_obs, Specificity = sp_obs)
 # Expect observed values close to 0.80 and 0.90, not exactly equal.
 # Random sampling creates some variation around the assumed probabilities.
 
-# 4c. Fit the original-status and recorded-status models
+# 2c. Fit the original-status and recorded-status models ----
 
 # Identify clinics once; use the same participants in both models.
 
@@ -224,7 +227,7 @@ fit1 <- svyglm(lung_ca ~ smoke_rec + age + sex + pack_yr + income_pc,
 # The original-status model is a BENCHMARK, not the true causal effect.
 
 
-# 4d. Read the two exposure ORs and their CIs
+# 2d. Read the two exposure ORs and their CIs ----
 
 # Read the cessation row in the original-status model, then the recorded-status model.
 
@@ -238,14 +241,17 @@ exp(cbind(OR = coef(fit1), confint(fit1)))
 # In research, improve recording or obtain validation data when accuracy is doubtful.
 
 
-# Analysis 5. Suggested methods and results
+# REPORTING ----
+
+
+# 1. Report the methods and results ----
 
 # Methods: State the recording assumptions and the common adjustment variables.
 # Results: Observed sensitivity = __; specificity = __.
 # Original-status OR = __ (95% CI __ to __); recorded-status OR = __ (__ to __).
 
 
-# Analysis 6. Conclusion: answer the question
+# 2. Answer the opening question ----
 
 # Conclusion (answer the question): Using the recorded exposure made the
 # estimated cessation–cancer association __ compared with the original-status model.
@@ -253,7 +259,7 @@ exp(cbind(OR = coef(fit1), confint(fit1)))
 # The benchmark is not proof of the true causal effect; explain the uncertainty.
 
 
-# Analysis 7. Save Table 1 and the DAG
+# 3. Save Table 1 and the DAG ----
 
 save_as_docx(as_flex_table(desc), path = "output/tables/s06_descriptive.docx")
 

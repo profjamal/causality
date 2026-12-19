@@ -80,10 +80,10 @@ var_label(dat) <- list(
 head(dat, 10)
 
 
-# ANALYSIS ----
+# CAUSAL THINKING ----
 
 
-# Analysis 1. Question and PICO-T ----
+# 1. State the causal question using PICO-T ----
 
 # Causal question: Among people aged 30–65 with a smoking history in the teaching clinic
 # cohort, would baseline cessation, compared with continued smoking, reduce lung cancer
@@ -104,7 +104,7 @@ head(dat, 10)
 # Here both predictors are categorical; compare cessation ORs within asbestos groups.
 
 
-# Analysis 2. DAG and adjustment plan ----
+# 2. DAG, adjustment and analysis plan ----
 
 # Plan: describe the groups, fit the interaction model, then show the
 # cessation OR with each asbestos group as the reference.
@@ -134,10 +134,13 @@ adjustmentSets(dag)
 # Adjust for C; include asbestos and its interaction to estimate group effects.
 # Do not adjust for subsequent abstinence or smoking in this total-association model.
 
-# Analysis 3. Descriptive analysis and presentation table ----
+# ANALYSIS ----
 
 
-# 3a. Describe lung cancer in the comparison groups ----
+# 1. Describe the data ----
+
+
+# 1a. Describe lung cancer in the comparison groups ----
 
 # Descriptive check 1: overall comparison.
 
@@ -175,7 +178,7 @@ tab_cancer
 # Use the regression interaction test to compare the adjusted ORs.
 
 
-# 3b. Describe baseline characteristics ----
+# 1b. Describe baseline characteristics ----
 
 # Mean (SD) for age and pack-years; median (Q1, Q3) for income; n (%) for categories.
 
@@ -192,10 +195,10 @@ tab_desc <- dat %>%
 tab_desc
 
 
-# Analysis 4. Analysis and interpretation ----
+# 2. Fit and interpret the interaction model ----
 
 
-# 4a. Fit the adjusted model with interaction ----
+# 2a. Fit the adjusted model with interaction ----
 
 fit <- glm(lung_ca ~ stop_smoke * asbestos + age + sex + pack_yr + income_1k,
            family = binomial(), data = dat)
@@ -209,13 +212,13 @@ summary(fit)
 # Keep the interaction in both versions below. These show the same model at each reference.
 
 
-# 4b. Show the cessation OR without asbestos ----
+# 2b. Show the cessation OR without asbestos ----
 
 # exp() presents odds ratios and their 95% CI limits.
 
 exp(cbind(OR = coef(fit), confint(fit)))
 
-# 4c. Show the cessation OR with asbestos ----
+# 2c. Show the cessation OR with asbestos ----
 
 # relevel() changes the reference; update() repeats the same model formula.
 
@@ -226,11 +229,14 @@ exp(cbind(OR = coef(fit_yes), confint(fit_yes)))
 
 # Both fits use everyone; only the asbestos reference changes. dat is unchanged.
 # In each output, read the stop_smoke row for the group-specific OR and 95% CI.
-# Report these together with the interaction test from summary(fit) in 4a.
+# Report these together with the interaction test from summary(fit) in 2a.
 # Significant ORs in both groups do not, by themselves, establish interaction.
 
 
-# Analysis 5. Suggested methods and results ----
+# REPORTING ----
+
+
+# 1. Report the methods and results ----
 
 # Methods: Logistic regression included cessation, asbestos, their interaction,
 # and baseline age, sex, pack-years and annual income per person.
@@ -240,7 +246,7 @@ exp(cbind(OR = coef(fit_yes), confint(fit_yes)))
 # Tables use profile-likelihood CIs; summary(fit) gives a Wald interaction test.
 
 
-# Analysis 6. Conclusion: answer the question ----
+# 2. Answer the opening question ----
 
 # The cessation–cancer association was
 # [stronger / weaker / not clearly different] in those with prior asbestos exposure,
@@ -248,7 +254,7 @@ exp(cbind(OR = coef(fit_yes), confint(fit_yes)))
 # the interaction test; a causal interpretation requires the stated assumptions.
 
 
-# Analysis 7. Save tables and figures ----
+# 3. Save tables and figures ----
 
 save_as_docx(as_flex_table(tab_group), path = "output/tables/s08_groups.docx")
 

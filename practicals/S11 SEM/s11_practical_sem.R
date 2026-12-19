@@ -4,10 +4,10 @@
 # Nicotine dependence is represented by three indicators and related to cessation.
 
 
-# SETUP
+# SETUP ----
 
 
-# Setup 1. Set the working directory and create folders
+# Setup 1. Set the working directory and create folders ----
 
 # Edit and run for your own folder:
 # setwd("~/STAT8311/S11 SEM")
@@ -19,7 +19,7 @@ dir.create("output/tables")
 dir.create("output/figures")
 
 
-# Setup 2. Install and load packages
+# Setup 2. Install and load packages ----
 
 # Install once if needed:
 # install.packages(c("dplyr", "labelled", "dagitty", "ggdag", "ggplot2",
@@ -37,7 +37,7 @@ library(lavaan)
 library(semPlot)
 
 
-# Setup 3. Import the raw data: dat_ori
+# Setup 3. Import the raw data: dat_ori ----
 
 url <- paste0("https://raw.githubusercontent.com/profjamal/causality/main/",
               "data/smoking_cohort_demo.csv")
@@ -47,7 +47,7 @@ dat_ori <- read.csv(url)
 # Offline alternative: dat_ori <- read.csv("data/smoking_cohort.csv")
 
 
-# Setup 4. Select and rename variables: dat
+# Setup 4. Select and rename variables: dat ----
 
 dat <- dat_ori %>%
   select(stop_smoke = cessation, cigs_day = cigarettes_per_day,
@@ -63,7 +63,7 @@ colSums(is.na(dat))
 md.pattern(dat, plot = FALSE)
 
 
-# Setup 5. Set variable labels, values and factor levels: dat
+# Setup 5. Set variable labels, values and factor levels: dat ----
 
 dat <- dat %>%
   mutate(stop_smoke = factor(stop_smoke, levels = c(0, 1),
@@ -95,10 +95,10 @@ sum(!complete.cases(dat))
 # Cancer is not in this model: its missing values do not require exclusions here.
 
 
-# ANALYSIS
+# CAUSAL THINKING ----
 
 
-# Analysis 1. Question and PICO-T
+# 1. State the causal question using PICO-T ----
 
 # Causal question: Would lower longstanding nicotine dependence increase cessation?
 # P: People aged 30–65 with a smoking history in the teaching cohort.
@@ -109,7 +109,7 @@ sum(!complete.cases(dat))
 # Analysis question: Is higher dependence associated with less cessation?
 
 
-# Analysis 2. Structure and analysis plan
+# 2. DAG, adjustment and analysis plan ----
 
 # DAG: plan causal structure and adjustment. SEM: estimate the specified parameters.
 # X = dep (latent exposure); Y = stop_smoke; C = income_1k.
@@ -143,9 +143,10 @@ adjustmentSets(dag)
 # Leave pack_yr out of the cessation equation.
 
 
-# Analysis 3. Descriptive analysis and presentation table
+# ANALYSIS ----
 
-# 3a. Describe the cohort
+
+# 1. Describe the data ----
 
 tab_desc <- dat %>%
   tbl_summary(
@@ -167,10 +168,10 @@ tab_desc <- dat %>%
 tab_desc
 
 
-# Analysis 4. SEM analysis and interpretation
+# 2. Fit and interpret the SEM ----
 
 
-# 4a. Specify the model
+# 2a. Specify the model ----
 
 mod <- '
   dep =~ cigs_day + urge + withdraw
@@ -180,20 +181,20 @@ mod <- '
 '
 
 
-# 4b. Fit the model
+# 2b. Fit the model ----
 
 fit <- sem(mod, data = dat, ordered = "stop_smoke", estimator = "WLSMV",
            auto.cov.y = FALSE, missing = "listwise")
 
 
-# 4c. Draw the SEM with estimates
+# 2c. Draw the SEM with estimates ----
 
 p_sem <- semPaths(fit, whatLabels = "std", nCharNodes = 0,
                   residuals = TRUE, intercepts = FALSE, thresholds = FALSE,
                   exoVar = FALSE)
 
 
-# 4d. Read and interpret the results
+# 2d. Read and interpret the results ----
 
 summary(fit, standardized = TRUE, fit.measures = TRUE, rsquare = TRUE,
         ci = TRUE)
@@ -202,7 +203,10 @@ summary(fit, standardized = TRUE, fit.measures = TRUE, rsquare = TRUE,
 # For model fit, read the Scaled column where available.
 
 
-# Analysis 5. Suggested methods and results
+# REPORTING ----
+
+
+# 1. Report the methods and results ----
 
 # Missing data: Report missing counts/percentages and affected participants.
 # The setup checks found no missing selected values, so all participants were used.
@@ -211,12 +215,12 @@ summary(fit, standardized = TRUE, fit.measures = TRUE, rsquare = TRUE,
 # Results: Report fit indices, loadings and the dependence–cessation path with its CI.
 
 
-# Analysis 6. Conclusion: answer the question
+# 2. Answer the opening question ----
 
 # Higher dependence was associated with __ cessation propensity, accounting for age and income.
 # Baseline data do not establish that reducing dependence would cause cessation.
 
-# Analysis 7. Save tables and figures
+# 3. Save tables and figures ----
 
 
 ft_desc <- as_flex_table(tab_desc) %>%

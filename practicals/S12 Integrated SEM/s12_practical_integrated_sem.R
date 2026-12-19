@@ -124,10 +124,10 @@ sum(!complete.cases(dat))
 # Here only lung_ca is incomplete. Review the pattern before choosing a method.
 
 
-# ANALYSIS ----
+# CAUSAL THINKING ----
 
 
-# Analysis 1. Question and PICO-T ----
+# 1. State the causal question using PICO-T ----
 
 # Would baseline cessation reduce later lung cancer? Does the relationship
 # differ by asbestos exposure, and is abstinence a possible pathway?
@@ -138,7 +138,7 @@ sum(!complete.cases(dat))
 # T: Abstinence in months 2-12 precedes the cancer outcome.
 
 
-# Analysis 2. Structure and analysis plan ----
+# 2. DAG, adjustment and analysis plan ----
 
 # X = stop_smoke; Y = lung_ca; M = abstinent; E = asbestos.
 # Other nodes keep their named roles; identify confounders from this DAG.
@@ -189,10 +189,13 @@ adjustmentSets(dag)
 # Keep the original missing values in dat. Interpret results under the MAR assumption.
 
 
-# Analysis 3. Descriptive analysis and presentation tables ----
+# ANALYSIS ----
 
 
-# 3a. Compare participants with observed and missing cancer outcomes ----
+# 1. Describe the data ----
+
+
+# 1a. Compare participants with observed and missing cancer outcomes ----
 
 tab_obs <- dat %>%
   tbl_summary(by = status,
@@ -205,7 +208,7 @@ tab_obs
 
 # Group differences can suggest selection; they do not prove MAR or MCAR.
 
-# 3b. Describe the cohort ----
+# 1b. Describe the cohort ----
 
 tab_desc <- dat %>%
   tbl_summary(by = stop_smoke,
@@ -219,7 +222,7 @@ tab_desc <- dat %>%
 tab_desc
 
 
-# 3c. Compare cancer within asbestos groups ----
+# 1c. Compare cancer within asbestos groups ----
 
 tab_ca <- dat %>%
   tbl_strata(strata = asbestos,
@@ -232,7 +235,7 @@ tab_ca <- dat %>%
 tab_ca
 
 
-# Prepare missing outcomes before fitting the SEM ----
+# 2. Handle missing outcomes before fitting the SEM ----
 
 # The setup identified missing cancer outcomes. Impute and check them first.
 # The formula preserves asbestos interactions and uses the dependence indicators.
@@ -261,10 +264,10 @@ imp$loggedEvents
 # MAR is a working assumption; these checks do not prove it.
 
 
-# Analysis 4. SEM analysis and interpretation ----
+# 3. Fit and interpret the SEMs ----
 
 
-# 4a. Specify the models ----
+# 3a. Specify the models ----
 
 # Model 1: cessation-cancer association without the mediator.
 
@@ -290,7 +293,7 @@ mod1 <- '
 '
 
 
-# 4b. Fit the models ----
+# 3b. Fit the models ----
 
 # sem.mi() fits and pools all imputations; sem() in Practical 11 used complete data.
 # group fits the two asbestos groups together; group.equal keeps loadings equal.
@@ -304,7 +307,7 @@ fit1 <- sem.mi(mod1, data = imp, group = "asbestos", group.equal = "loadings",
             estimator = "WLSMV", auto.cov.y = FALSE)
 
 
-# 4c. Draw the SEM with estimates ----
+# 3c. Draw the SEM with estimates ----
 
 # Draw Model 2, which includes the abstinence pathway, for both asbestos groups.
 
@@ -321,7 +324,7 @@ p_no <- p_sem[[1]]
 p_yes <- p_sem[[2]]
 
 
-# 4d. Read and interpret the results ----
+# 3d. Read and interpret the results ----
 
 # Read each pooled summary once: convergence, N, scaled fit, loadings and paths.
 
@@ -341,7 +344,7 @@ sum1
 # Ordered outcomes use a probit scale; the diagram shows standardised estimates.
 
 
-# Moderation analysis ----
+# 4. Compare the asbestos groups ----
 
 # In Model 1, c0 is the No-asbestos path and c1 is the Yes-asbestos path.
 # Test their difference directly; do not compare the two subgroup p-values.
@@ -354,7 +357,7 @@ test_mod
 # Otherwise, the evidence for a difference is inconclusive. Read both paths and CIs.
 
 
-# Mediation pathway ----
+# 5. Interpret the mediator pathway ----
 
 # In Model 2, does cessation predict more abstinence, and does abstinence predict
 # lower cancer propensity? Interpret both paths and CIs within each asbestos group.
@@ -364,7 +367,10 @@ test_mod
 # cessation coefficients or treat a product of probit paths as a risk difference.
 
 
-# Analysis 5. Suggested methods and results ----
+# REPORTING ----
+
+
+# 1. Report the methods and results ----
 
 # Missing data: Report missing counts/percentages and affected participants.
 # Methods: State 20 logistic imputations, predictors, interactions, checks and working MAR.
@@ -376,7 +382,7 @@ test_mod
 # difference test, and the two linked abstinence paths with their CIs.
 
 
-# Analysis 6. Conclusion: answer the question ----
+# 2. Answer the opening question ----
 
 # Cessation was associated with __ cancer propensity in each asbestos group.
 # There was __ evidence of differing paths on the model's probit scale.
@@ -386,7 +392,7 @@ test_mod
 # Departures from MAR, unmeasured confounding and shared-clinic effects remain concerns.
 
 
-# Analysis 7. Save tables and figures ----
+# 3. Save tables and figures ----
 
 
 ft_desc <- as_flex_table(tab_desc) %>%

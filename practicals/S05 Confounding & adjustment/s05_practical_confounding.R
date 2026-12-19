@@ -78,10 +78,10 @@ head(dat, 10)
 nrow(dat)
 
 
-# ANALYSIS ----
+# CAUSAL THINKING ----
 
 
-# Analysis 1. Question and PICO-T ----
+# 1. State the causal question using PICO-T ----
 
 # Among people aged 30-65 with a smoking history, would baseline cessation,
 # compared with continued smoking, reduce lung cancer after year 1 through year 20?
@@ -93,7 +93,7 @@ nrow(dat)
 # Cessation is an observed exposure, not a randomly assigned programme.
 
 
-# Analysis 2. Structure and adjustment plan ----
+# 2. DAG, adjustment and analysis plan ----
 
 # X = stop_smoke; Y = lung_ca; C = age, sex, pack_yr and income_pc.
 
@@ -137,10 +137,13 @@ adjustmentSets(dag)
 # Omitting one leaves its backdoor path open in this specified structure.
 
 
-# Analysis 3. Describe the data ----
+# ANALYSIS ----
 
 
-# 3a. Compare cancer outcomes within each smoking group ----
+# 1. Describe the data ----
+
+
+# 1a. Compare cancer outcomes within each smoking group ----
 
 table(dat$stop_smoke, dat$lung_ca)
 
@@ -150,7 +153,7 @@ round(100 * prop.table(table(dat$stop_smoke, dat$lung_ca), 1), 1)
 # These are unadjusted comparisons.
 
 
-# 3b. Present baseline characteristics ----
+# 1b. Present baseline characteristics ----
 
 # Use mean (SD) for age and pack-years, and median (Q1, Q3) for skewed income.
 
@@ -168,11 +171,11 @@ desc
 # rather than selecting variables using table p-values.
 
 
-# Analysis 4. Fit and interpret two models ----
+# 2. Fit and interpret the two models ----
 
 # Read the cessation row in each console output: OR and 95% CI.
 
-# 4a. Fit the crude model ----
+# 2a. Fit the crude model ----
 
 fit0 <- glm(lung_ca ~ stop_smoke,
             family = binomial(), data = dat)
@@ -183,7 +186,7 @@ exp(cbind(OR = coef(fit0), confint(fit0)))
 # OR < 1 means lower cancer odds in the stopped-smoking group.
 
 
-# 4b. Fit the adjusted model ----
+# 2b. Fit the adjusted model ----
 
 fit1 <- glm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
             family = binomial(), data = dat)
@@ -198,7 +201,10 @@ exp(cbind(OR = coef(fit1), confint(fit1)))
 # CI includes 1: uncertainty remains; it is not proof of no effect.
 
 
-# Analysis 5. Report the findings ----
+# REPORTING ----
+
+
+# 1. Report the methods and results ----
 
 # Methods: A working DAG guided adjustment for baseline age, sex, pack-years
 # and annual income per person. Crude and adjusted logistic regression
@@ -206,13 +212,13 @@ exp(cbind(OR = coef(fit1), confint(fit1)))
 # Results: Crude OR = __ (95% CI __ to __); adjusted OR = __ (95% CI __ to __).
 
 
-# Analysis 6. Answer the question
+# 2. Answer the opening question ----
 
 # Conclusion: After baseline adjustment, cessation was associated with __
 # lung-cancer odds compared with continued smoking over the stated period.
 
 
-# Analysis 7. Save the displayed tables and DAG ----
+# 3. Save the displayed tables and DAG ----
 
 # Save Table 1 here. Model-results tables and their exports are optional below.
 

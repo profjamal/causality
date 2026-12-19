@@ -107,10 +107,10 @@ colSums(is.na(dat))
 # obs: 1 = observed; 0 = missing. Missing cancer outcomes are not zero.
 
 
-# ANALYSIS ----
+# CAUSAL THINKING ----
 
 
-# Analysis 1. Question and PICO-T ----
+# 1. State the causal question using PICO-T ----
 
 # Causal question: Among people aged 30–65 with a smoking history in the teaching clinic
 # cohort, would baseline cessation, compared with continued smoking, reduce lung cancer
@@ -129,7 +129,7 @@ colSums(is.na(dat))
 # Compare complete cases, observation weighting and multiple imputation.
 
 
-# Analysis 2. DAG and adjustment plan ----
+# 2. DAG, adjustment and analysis plan ----
 
 # X = stop_smoke; Y = lung_ca; R = obs (outcome observed).
 # C = age, sex, previous pack-years and annual income per person.
@@ -165,10 +165,13 @@ adjustmentSets(dag)
 # Inspect imputation diagnostics before comparing ORs and CIs across methods.
 
 
-# Analysis 3. Descriptive analysis and presentation table ----
+# ANALYSIS ----
 
 
-# 3a. Count missing outcomes and compare observed with missing groups. ----
+# 1. Describe the data ----
+
+
+# 1a. Count missing outcomes and compare observed with missing groups. ----
 
 # The setup checks identified which variables have missing values.
 # Descriptive check 1: count observed and missing cancer outcomes.
@@ -198,10 +201,10 @@ tab_desc
 # not fully explain missingness. Discuss reasons for missing outcomes.
 
 
-# Analysis 4. Analysis and interpretation ----
+# 2. Handle missing data and estimate the association ----
 
 
-# 4a. Method 1: fit the outcome model in complete cases ----
+# 2a. Method 1: fit the outcome model in complete cases ----
 
 dat_cc <- dat %>% filter(obs == 1)
 
@@ -222,7 +225,7 @@ exp(cbind(OR = coef(fit_cc), confint(fit_cc)))
 # it does not always require MCAR, and it is not guaranteed here.
 
 
-# 4b. Method 2: model observation, calculate weights and fit the weighted model ----
+# 2b. Method 2: model observation, calculate weights and fit the weighted model ----
 
 # Model observation using information available for ALL participants.
 # Do not include lung_ca, which is missing for the very people being modelled.
@@ -256,7 +259,7 @@ exp(cbind(OR = coef(fit_wt), confint(fit_wt)))
 # quasibinomial avoids the fractional-weight binomial warning.
 
 
-# 4c. Method 3: impute, fit the same model in each dataset and pool ----
+# 2c. Method 3: impute, fit the same model in each dataset and pool ----
 
 # Include the analysis variables and measured auxiliary predictors.
 # clinic is a factor, allowing different imputation intercepts by clinic.
@@ -314,7 +317,7 @@ summary(pooled, conf.int = TRUE, exponentiate = TRUE)
 # Twenty imputations are for class; check adequacy and stability in real work.
 
 
-# 4d. Interpret the three methods ----
+# 2d. Interpret the three methods ----
 
 # Compare the ORs, CIs and numbers analysed, not just p-values.
 # An OR is not a risk ratio; a CI including 1 is not proof of no association.
@@ -323,7 +326,10 @@ summary(pooled, conf.int = TRUE, exponentiate = TRUE)
 # If MAR is doubtful, state that limitation in the conclusion.
 
 
-# Analysis 5. Suggested methods and results ----
+# REPORTING ----
+
+
+# 1. Report the methods and results ----
 
 # Methods: Describe the missing variable, number/percentage missing and reasons.
 # Explain the working missingness assumption and the information supporting it.
@@ -334,7 +340,7 @@ summary(pooled, conf.int = TRUE, exponentiate = TRUE)
 # MI OR = __ (95% CI __ to __).
 
 
-# Analysis 6. Conclusion: answer the question ----
+# 2. Answer the opening question ----
 
 # Conclusion (answer the question): Accounting for missing outcomes using __,
 # cessation was associated with __ cancer odds compared with continued smoking.
@@ -344,7 +350,7 @@ summary(pooled, conf.int = TRUE, exponentiate = TRUE)
 # Never use hidden simulation truth to fill missing outcomes.
 
 
-# Analysis 7. Save tables and figures ----
+# 3. Save tables and figures ----
 
 ft_desc <- as_flex_table(tab_desc) %>%
   set_table_properties(layout = "autofit", width = 1)
