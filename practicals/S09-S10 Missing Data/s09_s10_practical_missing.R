@@ -3,6 +3,11 @@
 # Descriptive tables are required; other presentation tables are optional.
 
 
+# Missing-data strategy:
+# Identify -> investigate and justify assumptions -> manage -> evaluate -> report.
+# Evaluation includes diagnostics and sensitivity to reasonable alternatives.
+
+
 # SETUP ----
 
 
@@ -61,6 +66,10 @@ dat <- dat_ori %>%
 nrow(dat)
 
 colSums(is.na(dat))
+
+round(100 * colMeans(is.na(dat)), 1)
+
+sum(!complete.cases(dat))
 
 md.pattern(dat, plot = FALSE)
 
@@ -168,10 +177,10 @@ adjustmentSets(dag)
 # ANALYSIS ----
 
 
-# 1. Describe the data ----
+# 1. Identify missingness ----
 
 
-# 1a. Count missing outcomes and compare observed with missing groups. ----
+# Count observed and missing outcomes ----
 
 # The setup checks identified which variables have missing values.
 # Descriptive check 1: count observed and missing cancer outcomes.
@@ -180,7 +189,12 @@ table(dat$status)
 
 round(100 * mean(dat$obs == 0), 1)
 
-# Descriptive check 2: compare people with and without observed outcomes.
+# 2. Investigate and justify assumptions ----
+
+# Review collection procedures and reasons for missing values.
+# Compare observed and missing groups, then justify a working assumption.
+
+# Compare people with and without observed outcomes.
 # Income is right-skewed, so use median (Q1, Q3).
 
 tab_desc <- tbl_summary(
@@ -193,6 +207,10 @@ tab_desc <- tbl_summary(
 tab_desc
 
 
+# Use MAR as a working assumption for the weighting and imputation analyses.
+# Explain whether the recorded predictors could account for missingness.
+# md.pattern() and group comparisons cannot establish MAR or exclude MNAR.
+
 # MCAR: missingness is independent of observed and unseen information.
 # MAR: given observed predictors, missingness is independent of the unseen outcome.
 # MNAR: dependence on unseen information remains after using observed predictors.
@@ -201,10 +219,10 @@ tab_desc
 # not fully explain missingness. Discuss reasons for missing outcomes.
 
 
-# 2. Handle missing data and estimate the association ----
+# 3. Manage missingness and estimate the association ----
 
 
-# 2a. Method 1: fit the outcome model in complete cases ----
+# 3a. Method 1: fit the outcome model in complete cases ----
 
 dat_cc <- dat %>% filter(obs == 1)
 
@@ -225,7 +243,7 @@ exp(cbind(OR = coef(fit_cc), confint(fit_cc)))
 # it does not always require MCAR, and it is not guaranteed here.
 
 
-# 2b. Method 2: model observation, calculate weights and fit the weighted model ----
+# 3b. Method 2: model observation, calculate weights and fit the weighted model ----
 
 # Model observation using information available for ALL participants.
 # Do not include lung_ca, which is missing for the very people being modelled.
@@ -259,7 +277,7 @@ exp(cbind(OR = coef(fit_wt), confint(fit_wt)))
 # quasibinomial avoids the fractional-weight binomial warning.
 
 
-# 2c. Method 3: impute, fit the same model in each dataset and pool ----
+# 3c. Method 3: impute, fit the same model in each dataset and pool ----
 
 # Include the analysis variables and measured auxiliary predictors.
 # clinic is a factor, allowing different imputation intercepts by clinic.
@@ -317,13 +335,16 @@ summary(pooled, conf.int = TRUE, exponentiate = TRUE)
 # Twenty imputations are for class; check adequacy and stability in real work.
 
 
-# 2d. Interpret the three methods ----
+# 4. Evaluate diagnostics and sensitivity ----
 
-# Compare the ORs, CIs and numbers analysed, not just p-values.
-# An OR is not a risk ratio; a CI including 1 is not proof of no association.
-# Similar estimates do not establish MAR or remove unmeasured confounding.
-# Choose a method using the design, missingness reasons and diagnostic checks.
-# If MAR is doubtful, state that limitation in the conclusion.
+# Diagnostics: review observation probabilities, weights, imputation methods,
+# logged events and traces already shown above. Investigate problems first.
+# Sensitivity to method choice: compare ORs, CIs and sample sizes across methods.
+# Similar estimates do not establish MAR.
+# Sensitivity to missingness assumptions asks what would change if unseen
+# outcomes differed from the MAR predictions; this needs specified scenarios.
+# Comparing these three methods does not test those MNAR scenarios.
+# Report which alternatives were examined and which remain unassessed.
 
 
 # REPORTING ----
@@ -334,6 +355,8 @@ summary(pooled, conf.int = TRUE, exponentiate = TRUE)
 # Methods: Describe the missing variable, number/percentage missing and reasons.
 # Explain the working missingness assumption and the information supporting it.
 # State the analysis, observation and imputation predictors; report diagnostics.
+# Separate diagnostic findings from sensitivity comparisons.
+# Describe alternatives actually examined; do not claim that MAR was tested.
 # Results: Missing outcomes = __ of __ (__%).
 # Complete-case OR = __ (95% CI __ to __).
 # Weighted OR = __ (95% CI __ to __).
