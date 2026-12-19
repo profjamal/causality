@@ -1,5 +1,6 @@
 # STAT 8311 | Practical 12: Integrated SEM
 # Main analysis: impute and check, fit and read two pooled SEMs, compare group paths, and interpret the diagrams.
+# Descriptive tables are required; other presentation tables are optional.
 # Baseline cessation, sustained abstinence and later lung cancer.
 
 
@@ -110,14 +111,6 @@ head(dat, 10)
 colSums(is.na(dat))
 
 table(dat$lung_ca, useNA = "ifany")
-
-miss <- data.frame(
-  Variable = names(dat),
-  Missing = colSums(is.na(dat)),
-  Percent = round(100 * colMeans(is.na(dat)), 2)
-)
-tab_miss <- flextable(miss) %>% autofit()
-tab_miss
 
 # Participants with any missing selected value.
 
@@ -372,7 +365,6 @@ p_yes <- p_sem[[2]]
 
 # Analysis 7. Save tables and figures ----
 
-save_as_docx(tab_miss, path = "output/tables/s12_missing_data.docx")
 
 ft_desc <- as_flex_table(tab_desc) %>%
   fontsize(size = 10, part = "all") %>%
@@ -414,7 +406,23 @@ ggsave("output/figures/s12_imputation_trace.png", grid::grid.grabExpr(print(p_im
 # END OF MAIN PRACTICAL
 
 # OPTIONAL EXTRAS
-# The question can be answered without these sections. Run only those you need.
+# Skip all sections below without affecting the analysis or descriptive tables.
+
+
+# OPTIONAL: a missingness presentation table
+
+# The main colSums()/md.pattern() checks already identify missing values.
+# This table only formats the counts and percentages for display and Word export.
+
+miss <- data.frame(
+  Variable = names(dat),
+  Missing = colSums(is.na(dat)),
+  Percent = round(100 * colMeans(is.na(dat)), 2)
+)
+tab_miss <- flextable(miss) %>% autofit()
+tab_miss
+
+save_as_docx(tab_miss, path = "output/tables/s12_missing_data.docx")
 
 
 # OPTIONAL: presentation tables from the existing pooled results

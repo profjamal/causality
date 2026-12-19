@@ -1,5 +1,6 @@
 # STAT 8311 | Sessions 9 and 10: Missing Data
 # Main analysis: describe missingness, compare complete cases, observation weighting and pooled imputation results.
+# Descriptive tables are required; other presentation tables are optional.
 
 
 # SETUP ----
@@ -204,12 +205,8 @@ nrow(dat_cc)
 des_cc <- svydesign(ids = ~clinic, weights = ~1, data = dat_cc)
 fit_cc <- svyglm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
                  family = quasibinomial(), design = des_cc)
+exp(cbind(OR = coef(fit_cc), confint(fit_cc)))
 
-
-t_cc <- tbl_regression(fit_cc, exponentiate = TRUE, include = stop_smoke,
-                       show_single_row = stop_smoke) %>%
-  modify_caption("Complete cases: cessation vs continued smoking")
-t_cc
 
 # Read the OR and CI. Complete-case validity depends on the selection process;
 # it does not always require MCAR, and it is not guaranteed here.
@@ -234,12 +231,8 @@ summary(dat_cc$wt)
 des_wt <- svydesign(ids = ~clinic, weights = ~wt, data = dat_cc)
 fit_wt <- svyglm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
                  family = quasibinomial(), design = des_wt)
+exp(cbind(OR = coef(fit_wt), confint(fit_wt)))
 
-
-t_wt <- tbl_regression(fit_wt, exponentiate = TRUE, include = stop_smoke,
-                       show_single_row = stop_smoke) %>%
-  modify_caption("Observation weighting: cessation vs continued smoking")
-t_wt
 
 # These are observation weights, not exposure propensity weights.
 # Validity needs adequate observation probabilities and a suitable observation model.
@@ -289,15 +282,12 @@ for (i in seq_len(imp$m)) {
 # Pool the coefficients and uncertainty, not the datasets or ORs.
 
 fit_mi <- as.mira(fits)
+pooled <- pool(fit_mi)
+summary(pooled, conf.int = TRUE, exponentiate = TRUE)
 
 
-t_mi <- tbl_regression(fit_mi, exponentiate = TRUE, include = stop_smoke,
-                       show_single_row = stop_smoke) %>%
-  modify_caption("Multiple imputation: cessation vs continued smoking")
-t_mi
-
-# tbl_regression(fit_mi) pools coefficients and uncertainty using Rubin's rules.
-# This is the MI result; a second pool()/summary() display is unnecessary.
+# pool() combines coefficients and uncertainty using Rubin's rules.
+# exponentiate = TRUE presents the pooled ORs and their 95% CIs.
 # Twenty imputations are for class; check adequacy and stability in real work.
 
 
@@ -335,17 +325,7 @@ t_mi
 
 ft_desc <- as_flex_table(tab_desc) %>%
   set_table_properties(layout = "autofit", width = 1)
-ft_cc <- as_flex_table(t_cc) %>%
-  set_table_properties(layout = "autofit", width = 1)
-ft_wt <- as_flex_table(t_wt) %>%
-  set_table_properties(layout = "autofit", width = 1)
-ft_mi <- as_flex_table(t_mi) %>%
-  set_table_properties(layout = "autofit", width = 1)
-save_as_docx("Characteristics by outcome observation" = ft_desc,
-             "Complete cases" = ft_cc, "Observation weighted" = ft_wt,
-             "Multiple imputation" = ft_mi,
-             path = "output/tables/s09_s10_results.docx")
-
+save_as_docx(ft_desc, path = "output/tables/s09_s10_descriptive.docx")
 ggsave("output/figures/s09_s10_imputation_trace.png",
        grid::grid.grabExpr(print(p2), width = 7, height = 4),
        width = 7, height = 4, dpi = 300, bg = "white")
@@ -362,7 +342,7 @@ ggsave("output/figures/s09_s10_dag.png", p_dag, width = 7, height = 5, dpi = 300
 # END OF MAIN PRACTICAL
 
 # OPTIONAL EXTRAS
-# The question can be answered without these sections. Run only those you need.
+# Skip all sections below without affecting the analysis or descriptive tables.
 
 
 # OPTIONAL: a plot of missingness by smoking group
@@ -383,7 +363,36 @@ ggsave("output/figures/s09_s10_missing.png", p1,
        width = 6, height = 4, dpi = 300)
 
 
-# OPTIONAL: combine the three existing result tables
+# OPTIONAL: regression tables and a combined presentation table
+
+t_cc <- tbl_regression(fit_cc, exponentiate = TRUE, include = stop_smoke,
+                       show_single_row = stop_smoke) %>%
+  modify_caption("Complete cases: cessation vs continued smoking")
+t_cc
+
+t_wt <- tbl_regression(fit_wt, exponentiate = TRUE, include = stop_smoke,
+                       show_single_row = stop_smoke) %>%
+  modify_caption("Observation weighting: cessation vs continued smoking")
+t_wt
+
+t_mi <- tbl_regression(fit_mi, exponentiate = TRUE, include = stop_smoke,
+                       show_single_row = stop_smoke) %>%
+  modify_caption("Multiple imputation: cessation vs continued smoking")
+t_mi
+
+ft_desc <- as_flex_table(tab_desc)
+ft_cc <- as_flex_table(t_cc) %>%
+  set_table_properties(layout = "autofit", width = 1)
+ft_wt <- as_flex_table(t_wt) %>%
+  set_table_properties(layout = "autofit", width = 1)
+ft_mi <- as_flex_table(t_mi) %>%
+  set_table_properties(layout = "autofit", width = 1)
+save_as_docx("Characteristics by outcome observation" = ft_desc,
+             "Complete cases" = ft_cc, "Observation weighted" = ft_wt,
+             "Multiple imputation" = ft_mi,
+             path = "output/tables/s09_s10_results.docx")
+
+
 
 res <- bind_rows(t_cc$table_body, t_wt$table_body, t_mi$table_body) %>%
   filter(!is.na(estimate)) %>%

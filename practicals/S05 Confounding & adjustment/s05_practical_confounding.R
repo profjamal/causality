@@ -1,5 +1,6 @@
 # Confounding and adjustment
 # Main analysis: fit crude and adjusted models, read their ORs and CIs, and answer the question.
+# Descriptive tables are required; other presentation tables are optional.
 
 
 # SETUP ----
@@ -164,19 +165,15 @@ desc
 
 # Analysis 4. Fit and interpret two models ----
 
-# Each table presents one model as ORs and 95% CIs; summary() is not needed too.
+# Read the cessation row in each console output: OR and 95% CI.
 
 # 4a. Fit the crude model ----
 
 fit0 <- glm(lung_ca ~ stop_smoke,
             family = binomial(), data = dat)
+exp(cbind(OR = coef(fit0), confint(fit0)))
 
-t0 <- tbl_regression(fit0, exponentiate = TRUE,
-                     include = stop_smoke, show_single_row = stop_smoke) %>%
-  modify_caption("Stopped versus continued smoking: crude model")
-t0
-
-# exponentiate = TRUE presents odds ratios, rather than log-odds coefficients.
+# exp() converts log-odds coefficients and their CI limits to odds ratios.
 # OR < 1 means lower cancer odds in the stopped-smoking group.
 
 
@@ -184,14 +181,9 @@ t0
 
 fit1 <- glm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
             family = binomial(), data = dat)
+exp(cbind(OR = coef(fit1), confint(fit1)))
 
-tab_adj <- tbl_regression(fit1, exponentiate = TRUE) %>%
-  modify_fmt_fun(c(estimate, conf.low, conf.high) ~ label_style_number(digits = 6),
-                 rows = variable == "income_pc") %>%
-  modify_caption("Adjusted lung-cancer model: all predictors")
-tab_adj
-
-# Income is per RM1; extra decimals prevent its OR and CI rounding to 1.00.
+# Income is per RM1; the optional regression table retains extra decimals.
 # Covariate ORs are model associations, not separate causal effects.
 
 # Read the cessation row among people with the same modelled baseline factors.
@@ -205,6 +197,8 @@ tab_adj
 # and annual income per person. Crude and adjusted logistic regression
 # compared the same participants. Report ORs with 95% CIs.
 # Results: Crude OR = __ (95% CI __ to __); adjusted OR = __ (95% CI __ to __).
+
+
 # Analysis 6. Answer the question
 
 # Conclusion: After baseline adjustment, cessation was associated with __
@@ -213,11 +207,9 @@ tab_adj
 
 # Analysis 7. Save the displayed tables and DAG ----
 
-# Word export organises the tables already used for interpretation.
-save_as_docx("Baseline characteristics" = as_flex_table(desc),
-             "Crude model" = as_flex_table(t0),
-             "Adjusted model" = as_flex_table(tab_adj),
-             path = "output/tables/confounding_results.docx")
+# Save Table 1 here. Model-results tables and their exports are optional below.
+save_as_docx(as_flex_table(desc),
+             path = "output/tables/confounding_descriptive.docx")
 
 p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
   geom_dag_label(aes(label = name), fill = "white", size = 4) +
@@ -232,10 +224,28 @@ ggsave("output/figures/confounding_dag.png", p_dag,
 # END OF MAIN PRACTICAL
 
 # OPTIONAL EXTRAS
-# The question can be answered without these sections. Run only those you need.
+# Skip all sections below without affecting the analysis or descriptive tables.
 
 
-# OPTIONAL: a compact comparison table
+# OPTIONAL: regression tables and a compact comparison
+
+# These tables format the fitted models; they are not required to read the estimates.
+
+t0 <- tbl_regression(fit0, exponentiate = TRUE,
+                     include = stop_smoke, show_single_row = stop_smoke) %>%
+  modify_caption("Stopped versus continued smoking: crude model")
+t0
+
+tab_adj <- tbl_regression(fit1, exponentiate = TRUE) %>%
+  modify_fmt_fun(c(estimate, conf.low, conf.high) ~ label_style_number(digits = 6),
+                 rows = variable == "income_pc") %>%
+  modify_caption("Adjusted lung-cancer model: all predictors")
+tab_adj
+
+save_as_docx("Baseline characteristics" = as_flex_table(desc),
+             "Crude model" = as_flex_table(t0),
+             "Adjusted model" = as_flex_table(tab_adj),
+             path = "output/tables/confounding_results.docx")
 
 # Format the existing crude and adjusted estimates ----
 

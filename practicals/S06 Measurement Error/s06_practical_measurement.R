@@ -1,5 +1,6 @@
 # STAT 8311 | Session 6: Measurement Error and Information Bias
 # Main analysis: create a recorded exposure, check its accuracy, compare two adjusted models, and conclude.
+# Descriptive tables are required; other presentation tables are optional.
 
 
 # SETUP
@@ -184,24 +185,11 @@ ct
 # Off-diagonal cells are errors: recorded cessation among smokers, or recorded smoking among quitters.
 # Diagonal cells agree. These are exposure classifications, not cancer diagnoses.
 
-# Descriptive check 2: calculate the observed sensitivity and specificity.
+# Descriptive check 2: calculate sensitivity, then specificity.
 
-acc <- data.frame(
-  measure = c("Sensitivity", "Specificity"),
-  assumed = c(se, sp),
-  observed = c(mean(dat$smoke_rec[dat$stop_smoke == "Stopped smoking"] == "Stopped smoking"),
-               mean(dat$smoke_rec[dat$stop_smoke == "Continued smoking"] == "Continued smoking"))
-)
-
-
-# Present the accuracy results
-# This table formats the accuracy values just calculated; it is not another test.
-
-ft1 <- flextable(acc) %>%
-  set_header_labels(measure = "Measure", assumed = "Assumed", observed = "Observed") %>%
-  colformat_double(digits = 3) %>%
-  autofit()
-ft1
+se_obs <- mean(dat$smoke_rec[dat$stop_smoke == "Stopped smoking"] == "Stopped smoking")
+sp_obs <- mean(dat$smoke_rec[dat$stop_smoke == "Continued smoking"] == "Continued smoking")
+c(Sensitivity = se_obs, Specificity = sp_obs)
 
 # Expect observed values close to 0.80 and 0.90, not exactly equal.
 # Random sampling creates some variation around the assumed probabilities.
@@ -228,15 +216,10 @@ fit1 <- svyglm(lung_ca ~ smoke_rec + age + sex + pack_yr + income_pc,
 
 # 4d. Read the two exposure ORs and their CIs
 
-# svyglm accounts for people sharing a clinic; no helper file is needed.
+# Read the cessation row in the original-status model, then the recorded-status model.
 
-t0 <- tbl_regression(fit0, exponentiate = TRUE, include = stop_smoke, show_single_row = stop_smoke,
-                     label = list(stop_smoke ~ "Cessation vs continued smoking"))
-t1 <- tbl_regression(fit1, exponentiate = TRUE, include = smoke_rec, show_single_row = smoke_rec,
-                     label = list(smoke_rec ~ "Cessation vs continued smoking"))
-tab <- tbl_stack(list(t0, t1), group_header = c(
-  "Original simulated status", "Imperfect recorded status"))
-tab
+exp(cbind(OR = coef(fit0), confint(fit0)))
+exp(cbind(OR = coef(fit1), confint(fit1)))
 
 # OR < 1 means lower cancer odds. Is the recorded-status OR closer to 1?
 # The comparison illustrates attenuation in this dataset; error can behave differently.
@@ -259,18 +242,9 @@ tab
 # The benchmark is not proof of the true causal effect; explain the uncertainty.
 
 
-# Analysis 7. Save tables and figures
+# Analysis 7. Save Table 1 and the DAG
 
-# Convert the accuracy data frame and the gtsummary model table.
-
-ft2 <- as_flex_table(tab) %>%
-  set_table_properties(layout = "autofit", width = 1)
-save_as_docx("Cohort characteristics" = as_flex_table(desc),
-             "Cessation recording accuracy" = ft1,
-             "Original and recorded cessation associations" = ft2,
-             path = "output/tables/s06_results.docx")
-
-# Open output/tables/s06_results.docx. Rerunning updates it automatically.
+save_as_docx(as_flex_table(desc), path = "output/tables/s06_descriptive.docx")
 
 ggsave("output/figures/s06_dag.png",
        plot = ggdag(dag, node = FALSE, text = FALSE) +
@@ -284,7 +258,46 @@ ggsave("output/figures/s06_dag.png",
 # END OF MAIN PRACTICAL
 
 # OPTIONAL EXTRAS
-# The question can be answered without these sections. Run only those you need.
+# Skip all sections below without affecting the analysis or descriptive tables.
+
+
+# OPTIONAL: accuracy and regression presentation tables
+
+acc <- data.frame(
+  measure = c("Sensitivity", "Specificity"),
+  assumed = c(se, sp),
+  observed = c(mean(dat$smoke_rec[dat$stop_smoke == "Stopped smoking"] == "Stopped smoking"),
+               mean(dat$smoke_rec[dat$stop_smoke == "Continued smoking"] == "Continued smoking"))
+)
+
+
+# Present the accuracy results
+# This table formats the accuracy values just calculated; it is not another test.
+
+ft1 <- flextable(acc) %>%
+  set_header_labels(measure = "Measure", assumed = "Assumed", observed = "Observed") %>%
+  colformat_double(digits = 3) %>%
+  autofit()
+ft1
+
+t0 <- tbl_regression(fit0, exponentiate = TRUE, include = stop_smoke, show_single_row = stop_smoke,
+                     label = list(stop_smoke ~ "Cessation vs continued smoking"))
+t1 <- tbl_regression(fit1, exponentiate = TRUE, include = smoke_rec, show_single_row = smoke_rec,
+                     label = list(smoke_rec ~ "Cessation vs continued smoking"))
+tab <- tbl_stack(list(t0, t1), group_header = c(
+  "Original simulated status", "Imperfect recorded status"))
+tab
+
+# Convert the accuracy data frame and the gtsummary model table.
+
+ft2 <- as_flex_table(tab) %>%
+  set_table_properties(layout = "autofit", width = 1)
+save_as_docx("Cohort characteristics" = as_flex_table(desc),
+             "Cessation recording accuracy" = ft1,
+             "Original and recorded cessation associations" = ft2,
+             path = "output/tables/s06_results.docx")
+
+# Open output/tables/s06_results.docx. Rerunning updates it automatically.
 
 
 # OPTIONAL: inspect recording accuracy within cancer groups

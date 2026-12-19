@@ -1,5 +1,6 @@
 # STAT 8311 | S00: Revision of R for Statistical Analysis
 # Main analysis: describe the sample, compare characteristics by BP status, and answer the question.
+# Descriptive tables are required; other presentation tables are optional.
 
 
 # SETUP
@@ -209,7 +210,7 @@ write.csv(dat, "data/health_clean.csv", row.names = FALSE)
 # END OF MAIN PRACTICAL
 
 # OPTIONAL EXTRAS
-# The question can be answered without these sections. Run only those you need.
+# Skip all sections below without affecting the analysis or descriptive tables.
 
 
 # OPTIONAL: additional simple plots

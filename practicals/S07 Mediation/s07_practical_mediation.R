@@ -1,5 +1,6 @@
 # STAT 8311 | Session 7: Mediation
 # Main analysis: fit the mediator model, fit the outcome model, mediate(), then interpret summary(med).
+# Descriptive tables are required; other presentation tables are optional.
 
 
 # SETUP
@@ -243,7 +244,7 @@ ggsave("output/figures/mediation_dag.png", p_dag,
 # END OF MAIN PRACTICAL
 
 # OPTIONAL EXTRAS
-# The question can be answered without these sections. Run only those you need.
+# Skip all sections below without affecting the analysis or descriptive tables.
 
 
 # OPTIONAL: a mediation table for display and Word export

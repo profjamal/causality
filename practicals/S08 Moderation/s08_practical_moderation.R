@@ -1,5 +1,6 @@
 # STAT 8311 | Session 8: Moderation and Interaction
 # Main analysis: fit the interaction, show the cessation OR in each asbestos group, then answer the question.
+# Descriptive tables are required; other presentation tables are optional.
 
 
 # SETUP ----
@@ -203,12 +204,9 @@ summary(fit)
 
 # 4b. Show the cessation OR without asbestos ----
 
-# exponentiate = TRUE presents odds ratios instead of log-odds coefficients.
+# exp() presents odds ratios and their 95% CI limits.
 
-tab_no <- tbl_regression(fit, exponentiate = TRUE, include = stop_smoke) %>%
-  modify_caption("Cessation vs continued smoking: no asbestos exposure")
-tab_no
-
+exp(cbind(OR = coef(fit), confint(fit)))
 
 # 4c. Show the cessation OR with asbestos ----
 
@@ -216,12 +214,9 @@ tab_no
 
 fit_yes <- update(fit, data = dat %>%
                     mutate(asbestos = relevel(asbestos, ref = "Yes")))
-tab_yes <- tbl_regression(fit_yes, exponentiate = TRUE, include = stop_smoke) %>%
-  modify_caption("Cessation vs continued smoking: asbestos exposure")
-tab_yes
-
+exp(cbind(OR = coef(fit_yes), confint(fit_yes)))
 # Both fits use everyone; only the asbestos reference changes. dat is unchanged.
-# Tables 4b and 4c show the group-specific cessation ORs and 95% CIs.
+# In each output, read the stop_smoke row for the group-specific OR and 95% CI.
 # Report these together with the interaction test from summary(fit) in 4a.
 # Significant ORs in both groups do not, by themselves, establish interaction.
 
@@ -251,10 +246,7 @@ save_as_docx(as_flex_table(tab_cancer), path = "output/tables/s08_cancer_groups.
 save_as_docx(as_flex_table(tab_desc), path = "output/tables/s08_descriptive.docx")
 
 
-# Convert the two regression tables and save them together to Word.
-
-save_as_docx(as_flex_table(tab_no), as_flex_table(tab_yes),
-             path = "output/tables/s08_results.docx")
+# Regression presentation tables and their Word exports are optional below.
 
 p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
   geom_dag_label(aes(label = name), fill = "white", size = 4) +
@@ -269,7 +261,7 @@ ggsave("output/figures/s08_dag.png", p_dag, width = 9, height = 6, dpi = 300)
 # END OF MAIN PRACTICAL
 
 # OPTIONAL EXTRAS
-# The question can be answered without these sections. Run only those you need.
+# Skip all sections below without affecting the analysis or descriptive tables.
 
 
 # OPTIONAL: illustrate the interaction structure
@@ -353,7 +345,19 @@ ggsave("output/figures/s08_risk_comparison.png", p_risk,
        width = 9, height = 5, dpi = 300)
 
 
-# OPTIONAL: combine the existing findings into one table
+# OPTIONAL: regression presentation tables and the combined findings
+
+tab_no <- tbl_regression(fit, exponentiate = TRUE, include = stop_smoke) %>%
+  modify_caption("Cessation vs continued smoking: no asbestos exposure")
+tab_no
+
+
+tab_yes <- tbl_regression(fit_yes, exponentiate = TRUE, include = stop_smoke) %>%
+  modify_caption("Cessation vs continued smoking: asbestos exposure")
+tab_yes
+
+save_as_docx(as_flex_table(tab_no), as_flex_table(tab_yes),
+             path = "output/tables/s08_results.docx")
 
 # Reuse the fitted model and the existing asbestos-Yes table.
 # Income was already expressed per RM1,000 during data preparation.

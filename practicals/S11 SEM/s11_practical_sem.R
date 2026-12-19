@@ -1,5 +1,6 @@
 # STAT 8311 | Session 11: Structural Equation Modelling
 # Main analysis: specify mod, fit with sem(), draw with semPaths(), then read summary(fit).
+# Descriptive tables are required; other presentation tables are optional.
 # Nicotine dependence is represented by three indicators and related to cessation.
 
 
@@ -65,6 +66,7 @@ dat <- dat %>%
   mutate(stop_smoke = factor(stop_smoke, levels = c(0, 1),
                             labels = c("Continued smoking", "Stopped smoking")),
          income_1k = income_pc / 1000)
+
 var_label(dat) <- list(
   stop_smoke = "Baseline smoking status",
   cigs_day = "Cigarettes/day before baseline cessation",
@@ -75,19 +77,12 @@ var_label(dat) <- list(
   income_pc = "Annual income (RM per person)",
   income_1k = "Annual income (RM1,000 per person)"
 )
+
 head(dat, 10)
 
 # Recheck after recoding and creating variables.
 
 colSums(is.na(dat))
-
-miss <- data.frame(
-  Variable = names(dat),
-  Missing = colSums(is.na(dat)),
-  Percent = round(100 * colMeans(is.na(dat)), 2)
-)
-tab_miss <- flextable(miss) %>% autofit()
-tab_miss
 
 # Participants with any missing selected value.
 
@@ -149,13 +144,21 @@ adjustmentSets(dag)
 
 tab_desc <- dat %>%
   tbl_summary(
+    by = stop_smoke)
+
+tab_desc
+
+tab_desc <- dat %>%
+  tbl_summary(
     by = stop_smoke,
     include = c(cigs_day, urge, withdraw, age, pack_yr, income_1k),
     statistic = list(all_continuous() ~ "{mean} ({sd})",
                      income_1k ~ "{median} ({p25}, {p75})")
   ) %>%
   add_overall() %>%
+  add_p() |> 
   modify_caption("Dependence indicators and baseline characteristics by smoking status")
+
 tab_desc
 
 
@@ -210,7 +213,6 @@ summary(fit, standardized = TRUE, fit.measures = TRUE, rsquare = TRUE,
 
 # Analysis 7. Save tables and figures
 
-save_as_docx(tab_miss, path = "output/tables/s11_missing_data.docx")
 
 ft_desc <- as_flex_table(tab_desc) %>%
   fontsize(size = 10, part = "all") %>%
@@ -232,7 +234,23 @@ p_sem <- qgraph::qgraph(p_sem, filetype = "png", filename = "output/figures/s11_
 # END OF MAIN PRACTICAL
 
 # OPTIONAL EXTRAS
-# The question can be answered without these sections. Run only those you need.
+# Skip all sections below without affecting the analysis or descriptive tables.
+
+
+# OPTIONAL: a missingness presentation table
+
+# The main colSums()/md.pattern() checks already identify missing values.
+# This table only formats the counts and percentages for display and Word export.
+
+miss <- data.frame(
+  Variable = names(dat),
+  Missing = colSums(is.na(dat)),
+  Percent = round(100 * colMeans(is.na(dat)), 2)
+)
+tab_miss <- flextable(miss) %>% autofit()
+tab_miss
+
+save_as_docx(tab_miss, path = "output/tables/s11_missing_data.docx")
 
 
 # OPTIONAL: presentation tables for display and Word export
