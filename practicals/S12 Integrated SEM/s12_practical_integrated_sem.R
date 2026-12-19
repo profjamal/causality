@@ -1,5 +1,6 @@
 # STAT 8311 | Practical 12: Integrated SEM
-# Main analysis: impute and check, fit and read two pooled SEMs, compare group paths, and interpret the diagrams.
+# Main analysis: prepare missing data; specify, fit, draw and summarise the SEM.
+# Then compare asbestos groups and interpret the proposed abstinence pathway.
 # Descriptive tables are required; other presentation tables are optional.
 # Baseline cessation, sustained abstinence and later lung cancer.
 
@@ -180,7 +181,8 @@ adjustmentSets(dag)
 # Reassess adjustment for this exposure-outcome question, not dep -> cessation.
 # Asbestos is the grouping variable; a DAG alone does not show moderation.
 
-# Plan: Model 1 examines the overall adjusted association within asbestos groups.
+# Plan: follow the four SEM steps used in Practical 11.
+# Model 1 examines the overall adjusted association within asbestos groups.
 # Model 2 adds abstinence to examine the proposed mediating pathway.
 # Both retain the dependence measurement model and baseline relationships.
 # Use mice() to impute missing lung_ca values, then sem.mi() to fit and pool.
@@ -230,12 +232,10 @@ tab_ca <- dat %>%
 tab_ca
 
 
-# Analysis 4. SEM analysis and interpretation ----
+# Prepare missing outcomes before fitting the SEM ----
 
-# 4a. Impute and check the missing outcomes ----
-
-# Include the asbestos interactions and dependence indicators.
-# clinic is a factor so its numerical ID is not treated as a measurement.
+# The setup identified missing cancer outcomes. Impute and check them first.
+# The formula preserves asbestos interactions and uses the dependence indicators.
 
 forms <- list(lung_ca = lung_ca ~ asbestos *
   (stop_smoke + abstinent + age + male + pack_yr + income_1k +
@@ -261,7 +261,12 @@ imp$loggedEvents
 # MAR is a working assumption; these checks do not prove it.
 
 
-# 4b. Specify and fit Model 1 without the mediator ----
+# Analysis 4. SEM analysis and interpretation ----
+
+
+# 4a. Specify the models ----
+
+# Model 1: cessation-cancer association without the mediator.
 
 mod0 <- '
   dep =~ cigs_day + urge + withdraw
@@ -272,38 +277,7 @@ mod0 <- '
   lung_ca ~ c(c0, c1)*stop_smoke + age + male + pack_yr + income_1k
 '
 
-
-# Fit and read one pooled summary for Model 1 ----
-
-fit0 <- sem.mi(mod0, data = imp, group = "asbestos", group.equal = "loadings",
-            ordered = c("stop_smoke", "lung_ca"), estimator = "WLSMV",
-            auto.cov.y = FALSE)
-
-sum0 <- summary(fit0, standardized = TRUE, ci = TRUE, fit.measures = TRUE,
-                 pool.robust = TRUE)
-
-sum0
-
-# Read convergence across imputations, N, scaled fit indices and the group paths.
-
-# group fits No and Yes asbestos together. group.equal keeps loadings equal.
-# Comparable measurement is an assumption here; it needs checking in real work.
-
-
-# 4c. Compare the cessation-cancer paths between asbestos groups ----
-
-# c0 is the No-asbestos path; c1 is the Yes-asbestos path.
-
-test_mod <- lavTestWald.mi(fit0, "c0 == c1")
-
-test_mod
-
-# Small p: evidence that the paths differ on this model's probit scale.
-# Otherwise: insufficient evidence of a difference; do not claim equality.
-# Read both group estimates and CIs. Do not compare subgroup p-values.
-
-
-# 4d. Specify and fit Model 2 with the abstinence pathway ----
+# Model 2: add the proposed abstinence pathway.
 
 mod1 <- '
   dep =~ cigs_day + urge + withdraw
@@ -316,32 +290,23 @@ mod1 <- '
 '
 
 
-# Fit and read one pooled summary for Model 2 ----
+# 4b. Fit the models ----
+
+# sem.mi() fits and pools all imputations; sem() in Practical 11 used complete data.
+# group fits the two asbestos groups together; group.equal keeps loadings equal.
+
+fit0 <- sem.mi(mod0, data = imp, group = "asbestos", group.equal = "loadings",
+            ordered = c("stop_smoke", "lung_ca"), estimator = "WLSMV",
+            auto.cov.y = FALSE)
 
 fit1 <- sem.mi(mod1, data = imp, group = "asbestos", group.equal = "loadings",
             ordered = c("stop_smoke", "abstinent", "lung_ca"),
             estimator = "WLSMV", auto.cov.y = FALSE)
 
-sum1 <- summary(fit1, standardized = TRUE, ci = TRUE, fit.measures = TRUE,
-                 pool.robust = TRUE)
 
-sum1
+# 4c. Draw the SEM with estimates ----
 
-# Read the same checks once for this model, then the two abstinence paths and CIs.
-
-
-# Read stop_smoke -> abstinent, then abstinent -> lung_ca.
-# The stop_smoke -> lung_ca path now conditions on abstinence.
-# Ordered endogenous variables represent underlying response propensities.
-# Binary-variable path products are not the risk-difference ACME from mediate().
-# Do not subtract Model 2's probit coefficient from Model 1's as an indirect effect.
-
-
-# 4e. Draw and interpret the SEM estimates ----
-
-# The pooled summaries above already contain the convergence and fit information.
-
-# Show standardised estimates for both asbestos groups.
+# Draw Model 2, which includes the abstinence pathway, for both asbestos groups.
 
 set.seed(8312)
 p_sem <- semPaths(fit1, whatLabels = "std", layout = "spring", ask = FALSE,
@@ -354,6 +319,49 @@ p_sem <- semPaths(fit1, whatLabels = "std", layout = "spring", ask = FALSE,
 p_no <- p_sem[[1]]
 
 p_yes <- p_sem[[2]]
+
+
+# 4d. Read and interpret the results ----
+
+# Read each pooled summary once: convergence, N, scaled fit, loadings and paths.
+
+sum0 <- summary(fit0, standardized = TRUE, ci = TRUE, fit.measures = TRUE,
+                 pool.robust = TRUE)
+
+sum0
+
+sum1 <- summary(fit1, standardized = TRUE, ci = TRUE, fit.measures = TRUE,
+                 pool.robust = TRUE)
+
+sum1
+
+# Model 1: read cessation -> cancer without conditioning on abstinence.
+# Model 2: read cessation -> abstinence, abstinence -> cancer, and the remaining
+# cessation -> cancer path. Report each estimate with its pooled 95% CI.
+# Ordered outcomes use a probit scale; the diagram shows standardised estimates.
+
+
+# Moderation analysis ----
+
+# In Model 1, c0 is the No-asbestos path and c1 is the Yes-asbestos path.
+# Test their difference directly; do not compare the two subgroup p-values.
+
+test_mod <- lavTestWald.mi(fit0, "c0 == c1")
+
+test_mod
+
+# A small p-value supports different cessation-cancer paths across asbestos groups.
+# Otherwise, the evidence for a difference is inconclusive. Read both paths and CIs.
+
+
+# Mediation pathway ----
+
+# In Model 2, does cessation predict more abstinence, and does abstinence predict
+# lower cancer propensity? Interpret both paths and CIs within each asbestos group.
+# The remaining cessation-cancer path accounts for abstinence.
+# These probit paths examine the proposed mechanism; they do not give the
+# risk-difference ACME or proportion mediated. Do not subtract the two models'
+# cessation coefficients or treat a product of probit paths as a risk difference.
 
 
 # Analysis 5. Suggested methods and results ----
