@@ -39,6 +39,7 @@ library(ggdag)
 
 url <- paste0("https://raw.githubusercontent.com/profjamal/causality/main/",
               "data/smoking_cohort_demo.csv")
+
 dat_ori <- read.csv(url)
 
 # Offline: dat_ori <- read.csv("data/smoking_cohort.csv")
@@ -58,7 +59,9 @@ dat <- dat_ori %>%
 # Check every selected variable before choosing how to handle missing data.
 
 nrow(dat)
+
 colSums(is.na(dat))
+
 md.pattern(dat, plot = FALSE)
 
 # Here the checks identify missing lung_ca only. In real data, any variable
@@ -149,7 +152,9 @@ dag <- dagitty('dag {
   stop_smoke -> lung_ca
   stop_smoke -> obs
 }')
+
 plot(dag)
+
 adjustmentSets(dag)
 
 # U is unmeasured: this DAG has no sufficient measured adjustment set.
@@ -169,6 +174,7 @@ adjustmentSets(dag)
 # Descriptive check 1: count observed and missing cancer outcomes.
 
 table(dat$status)
+
 round(100 * mean(dat$obs == 0), 1)
 
 # Descriptive check 2: compare people with and without observed outcomes.
@@ -180,6 +186,7 @@ tab_desc <- tbl_summary(
                    income_pc ~ "{median} ({p25}, {p75})")
 ) %>%
   modify_caption("Characteristics by outcome observation status")
+
 tab_desc
 
 
@@ -197,14 +204,17 @@ tab_desc
 # 4a. Method 1: fit the outcome model in complete cases ----
 
 dat_cc <- dat %>% filter(obs == 1)
+
 nrow(dat_cc)
 
 # Compare nrow(dat) and nrow(dat_cc): how many outcomes are unavailable?
 # survey allows for shared clinics; ~1 gives equal participant weights.
 
 des_cc <- svydesign(ids = ~clinic, weights = ~1, data = dat_cc)
+
 fit_cc <- svyglm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
                  family = quasibinomial(), design = des_cc)
+
 exp(cbind(OR = coef(fit_cc), confint(fit_cc)))
 
 
@@ -219,18 +229,25 @@ exp(cbind(OR = coef(fit_cc), confint(fit_cc)))
 
 fit_obs <- glm(obs ~ stop_smoke + age + sex + pack_yr + income_pc + clinic,
                family = binomial(), data = dat)
+
 dat$pr_obs <- predict(fit_obs, type = "response")
+
 summary(dat$pr_obs)
+
 dat$wt <- 1 / dat$pr_obs
+
 dat_cc$wt <- dat$wt[dat$obs == 1]
+
 summary(dat_cc$wt)
 
 # People less likely to have an observed outcome receive greater weight.
 # Very low observation probabilities and large weights can cause instability.
 
 des_wt <- svydesign(ids = ~clinic, weights = ~wt, data = dat_cc)
+
 fit_wt <- svyglm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
                  family = quasibinomial(), design = des_wt)
+
 exp(cbind(OR = coef(fit_wt), confint(fit_wt)))
 
 
@@ -253,13 +270,16 @@ dat_mi <- dat %>%
 # mice chooses logistic imputation for this binary factor; other fields are complete.
 
 imp <- mice(dat_mi, m = 20, maxit = 10, seed = 8310, printFlag = FALSE)
+
 imp$method
+
 imp$loggedEvents
 
 # Inspect any logged events; they may indicate collinearity or fitting problems.
 # Inspect diagnostics before proceeding.
 
 p2 <- plot(imp, layout = c(2, 1))
+
 p2
 
 # Look for mixing without persistent drift or separation.
@@ -270,6 +290,7 @@ p2
 # Fit the same outcome model in each imputed dataset.
 
 fits <- list()
+
 for (i in seq_len(imp$m)) {
   dat_imp <- complete(imp, i)
   des_mi <- svydesign(ids = ~clinic, weights = ~1, data = dat_imp)
@@ -282,7 +303,9 @@ for (i in seq_len(imp$m)) {
 # Pool the coefficients and uncertainty, not the datasets or ORs.
 
 fit_mi <- as.mira(fits)
+
 pooled <- pool(fit_mi)
+
 summary(pooled, conf.int = TRUE, exponentiate = TRUE)
 
 
@@ -325,7 +348,9 @@ summary(pooled, conf.int = TRUE, exponentiate = TRUE)
 
 ft_desc <- as_flex_table(tab_desc) %>%
   set_table_properties(layout = "autofit", width = 1)
+
 save_as_docx(ft_desc, path = "output/tables/s09_s10_descriptive.docx")
+
 ggsave("output/figures/s09_s10_imputation_trace.png",
        grid::grid.grabExpr(print(p2), width = 7, height = 4),
        width = 7, height = 4, dpi = 300, bg = "white")
@@ -336,6 +361,7 @@ p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
   theme_dag() +
   scale_x_continuous(expand = expansion(mult = 0.25)) +
   scale_y_continuous(expand = expansion(mult = 0.15))
+
 ggsave("output/figures/s09_s10_dag.png", p_dag, width = 7, height = 5, dpi = 300)
 
 
@@ -351,12 +377,14 @@ miss <- dat %>%
   group_by(stop_smoke) %>%
   summarise(n = n(), missing = sum(obs == 0),
             missing_pct = 100 * mean(obs == 0), .groups = "drop")
+
 miss
 
 p1 <- ggplot(miss, aes(x = stop_smoke, y = missing_pct)) +
   geom_col(fill = "steelblue") +
   labs(x = "Baseline smoking status", y = "Cancer outcomes missing (%)") +
   theme_minimal()
+
 p1
 
 ggsave("output/figures/s09_s10_missing.png", p1,
@@ -368,25 +396,32 @@ ggsave("output/figures/s09_s10_missing.png", p1,
 t_cc <- tbl_regression(fit_cc, exponentiate = TRUE, include = stop_smoke,
                        show_single_row = stop_smoke) %>%
   modify_caption("Complete cases: cessation vs continued smoking")
+
 t_cc
 
 t_wt <- tbl_regression(fit_wt, exponentiate = TRUE, include = stop_smoke,
                        show_single_row = stop_smoke) %>%
   modify_caption("Observation weighting: cessation vs continued smoking")
+
 t_wt
 
 t_mi <- tbl_regression(fit_mi, exponentiate = TRUE, include = stop_smoke,
                        show_single_row = stop_smoke) %>%
   modify_caption("Multiple imputation: cessation vs continued smoking")
+
 t_mi
 
 ft_desc <- as_flex_table(tab_desc)
+
 ft_cc <- as_flex_table(t_cc) %>%
   set_table_properties(layout = "autofit", width = 1)
+
 ft_wt <- as_flex_table(t_wt) %>%
   set_table_properties(layout = "autofit", width = 1)
+
 ft_mi <- as_flex_table(t_mi) %>%
   set_table_properties(layout = "autofit", width = 1)
+
 save_as_docx("Characteristics by outcome observation" = ft_desc,
              "Complete cases" = ft_cc, "Observation weighted" = ft_wt,
              "Multiple imputation" = ft_mi,
@@ -411,6 +446,7 @@ tab_compare <- flextable(res) %>%
     "Uncertainty allows for shared clinics; MI uses Rubin pooling. Its n includes imputed cancer outcomes.",
     "OR = odds ratio; CI = confidence interval."
   ))
+
 tab_compare
 
 save_as_docx(tab_compare, path = "output/tables/s09_s10_comparison.docx")

@@ -41,6 +41,7 @@ library(semPlot)
 
 url <- paste0("https://raw.githubusercontent.com/profjamal/causality/main/",
               "data/smoking_cohort_demo.csv")
+
 dat_ori <- read.csv(url)
 
 # Offline alternative: dat_ori <- read.csv("data/smoking_cohort.csv")
@@ -62,7 +63,9 @@ dat <- dat_ori %>%
 # Check every selected variable before analysis.
 
 nrow(dat)
+
 colSums(is.na(dat))
+
 md.pattern(dat, plot = FALSE)
 
 
@@ -195,6 +198,7 @@ tab_obs <- dat %>%
     statistic = list(all_continuous() ~ "{mean} ({sd})",
                      income_pc ~ "{median} ({p25}, {p75})")) %>%
   modify_caption("Baseline characteristics by cancer-outcome observation status")
+
 tab_obs
 
 # Group differences can suggest selection; they do not prove MAR or MCAR.
@@ -209,6 +213,7 @@ tab_desc <- dat %>%
                      income_pc ~ "{median} ({p25}, {p75})")) %>%
   add_overall() %>%
   modify_caption("Cohort characteristics and outcomes by baseline smoking status")
+
 tab_desc
 
 
@@ -221,6 +226,7 @@ tab_ca <- dat %>%
                   type = lung_ca ~ "categorical",
                   statistic = lung_ca ~ "{n} ({p}%)")) %>%
   modify_caption("Lung cancer by smoking status within each asbestos group")
+
 tab_ca
 
 
@@ -238,6 +244,7 @@ forms <- list(lung_ca = lung_ca ~ asbestos *
 imp <- mice(dat %>% select(-id, -sex, -income_pc, -obs, -status),
             m = 20, maxit = 10, formulas = forms, auxiliary = FALSE,
             seed = 8312, printFlag = FALSE)
+
 imp
 
 # Inspect the trace plot and any logged problems before fitting the SEMs.
@@ -245,7 +252,9 @@ imp
 # Binary lung_ca uses logistic imputation. Other missing variables need a revised plan.
 
 p_imp <- plot(imp, layout = c(2, 1))
+
 p_imp
+
 imp$loggedEvents
 
 # dat retains the original NAs. sem.mi() fits and pools all 20 imputations.
@@ -269,8 +278,10 @@ mod0 <- '
 fit0 <- sem.mi(mod0, data = imp, group = "asbestos", group.equal = "loadings",
             ordered = c("stop_smoke", "lung_ca"), estimator = "WLSMV",
             auto.cov.y = FALSE)
+
 sum0 <- summary(fit0, standardized = TRUE, ci = TRUE, fit.measures = TRUE,
                  pool.robust = TRUE)
+
 sum0
 
 # Read convergence across imputations, N, scaled fit indices and the group paths.
@@ -284,6 +295,7 @@ sum0
 # c0 is the No-asbestos path; c1 is the Yes-asbestos path.
 
 test_mod <- lavTestWald.mi(fit0, "c0 == c1")
+
 test_mod
 
 # Small p: evidence that the paths differ on this model's probit scale.
@@ -309,8 +321,10 @@ mod1 <- '
 fit1 <- sem.mi(mod1, data = imp, group = "asbestos", group.equal = "loadings",
             ordered = c("stop_smoke", "abstinent", "lung_ca"),
             estimator = "WLSMV", auto.cov.y = FALSE)
+
 sum1 <- summary(fit1, standardized = TRUE, ci = TRUE, fit.measures = TRUE,
                  pool.robust = TRUE)
+
 sum1
 
 # Read the same checks once for this model, then the two abstinence paths and CIs.
@@ -338,6 +352,7 @@ p_sem <- semPaths(fit1, whatLabels = "std", layout = "spring", ask = FALSE,
 # The plots follow the factor levels: No asbestos, then Yes asbestos.
 
 p_no <- p_sem[[1]]
+
 p_yes <- p_sem[[2]]
 
 
@@ -419,7 +434,9 @@ miss <- data.frame(
   Missing = colSums(is.na(dat)),
   Percent = round(100 * colMeans(is.na(dat)), 2)
 )
+
 tab_miss <- flextable(miss) %>% autofit()
+
 tab_miss
 
 save_as_docx(tab_miss, path = "output/tables/s12_missing_data.docx")
@@ -445,6 +462,7 @@ tab_total <- flextable(res0) %>%
   autofit() %>%
   set_table_properties(layout = "autofit", width = 1) %>%
   add_footer_lines("Pooled across 20 imputations; mediator omitted. Adjusted for age, sex, baseline pack-years and annual income. Coefficients use the probit response scale.")
+
 tab_total
 
 mod_res <- data.frame(Test = "Equal cessation-cancer paths",
@@ -458,6 +476,7 @@ tab_mod <- flextable(mod_res) %>%
   colformat_double(j = c("F", "df2"), digits = 2) %>%
   autofit() %>%
   set_table_properties(layout = "autofit", width = 1)
+
 tab_mod
 
 # Present Model 2 paths ----
@@ -477,9 +496,11 @@ tab_paths <- flextable(res1) %>%
   autofit() %>%
   set_table_properties(layout = "autofit", width = 1) %>%
   add_footer_lines("b and its CI are unstandardised; Std = Std.all. Estimates and t-based CIs are pooled across 20 imputations. Ordered endogenous paths concern underlying response propensities.")
+
 tab_paths
 
 fm0 <- sum0$fit[c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr")]
+
 fm1 <- sum1$fit[c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr")]
 
 fit_res <- data.frame(Model = c("1: Mediator omitted", "2: Abstinence pathway"),
@@ -491,6 +512,7 @@ tab_fit <- flextable(fit_res) %>%
   colformat_double(j = 2:5, digits = 3) %>%
   autofit() %>%
   set_table_properties(layout = "autofit", width = 1)
+
 tab_fit
 
 save_as_docx("Model 1" = tab_total, "Moderation test" = tab_mod,

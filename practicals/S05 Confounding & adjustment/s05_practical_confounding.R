@@ -38,6 +38,7 @@ library(flextable)
 
 url <- paste0("https://raw.githubusercontent.com/profjamal/causality/main/",
               "data/smoking_cohort_demo.csv")
+
 dat_ori <- read.csv(url)
 
 # Offline alternative: dat_ori <- read.csv("data/smoking_cohort.csv")
@@ -73,6 +74,7 @@ var_label(dat) <- list(
 )
 
 head(dat, 10)
+
 nrow(dat)
 
 
@@ -128,6 +130,7 @@ dag <- dagitty('dag {
 }')
 
 plot(dag)
+
 adjustmentSets(dag)
 
 # Under this DAG, the set is age, sex, pack_yr and income_pc.
@@ -140,6 +143,7 @@ adjustmentSets(dag)
 # 3a. Compare cancer outcomes within each smoking group ----
 
 table(dat$stop_smoke, dat$lung_ca)
+
 round(100 * prop.table(table(dat$stop_smoke, dat$lung_ca), 1), 1)
 
 # Read the Yes column: the percentage with cancer in each smoking group.
@@ -157,6 +161,7 @@ desc <- dat %>%
                      income_pc ~ "{median} ({p25}, {p75})")
   ) %>%
   modify_caption("Baseline characteristics by smoking status")
+
 desc
 
 # Baseline differences describe the groups. Use the DAG to choose adjustment,
@@ -171,6 +176,7 @@ desc
 
 fit0 <- glm(lung_ca ~ stop_smoke,
             family = binomial(), data = dat)
+
 exp(cbind(OR = coef(fit0), confint(fit0)))
 
 # exp() converts log-odds coefficients and their CI limits to odds ratios.
@@ -181,6 +187,7 @@ exp(cbind(OR = coef(fit0), confint(fit0)))
 
 fit1 <- glm(lung_ca ~ stop_smoke + age + sex + pack_yr + income_pc,
             family = binomial(), data = dat)
+
 exp(cbind(OR = coef(fit1), confint(fit1)))
 
 # Income is per RM1; the optional regression table retains extra decimals.
@@ -208,6 +215,7 @@ exp(cbind(OR = coef(fit1), confint(fit1)))
 # Analysis 7. Save the displayed tables and DAG ----
 
 # Save Table 1 here. Model-results tables and their exports are optional below.
+
 save_as_docx(as_flex_table(desc),
              path = "output/tables/confounding_descriptive.docx")
 
@@ -234,12 +242,14 @@ ggsave("output/figures/confounding_dag.png", p_dag,
 t0 <- tbl_regression(fit0, exponentiate = TRUE,
                      include = stop_smoke, show_single_row = stop_smoke) %>%
   modify_caption("Stopped versus continued smoking: crude model")
+
 t0
 
 tab_adj <- tbl_regression(fit1, exponentiate = TRUE) %>%
   modify_fmt_fun(c(estimate, conf.low, conf.high) ~ label_style_number(digits = 6),
                  rows = variable == "income_pc") %>%
   modify_caption("Adjusted lung-cancer model: all predictors")
+
 tab_adj
 
 save_as_docx("Baseline characteristics" = as_flex_table(desc),
@@ -257,6 +267,7 @@ t1 <- tbl_regression(fit1, exponentiate = TRUE,
 tab <- tbl_merge(list(t0, t1), tab_spanner = c("**Crude**", "**Adjusted**")) %>%
   modify_header(label = "**Exposure**") %>%
   modify_caption("Cessation versus continued smoking: crude and adjusted models")
+
 tab
 
 save_as_docx(as_flex_table(tab),
@@ -271,6 +282,7 @@ p1 <- ggplot(dat, aes(x = stop_smoke, y = pack_yr)) +
   geom_boxplot(fill = "lightblue") +
   labs(x = "Baseline smoking status", y = "Previous pack-years") +
   theme_minimal()
+
 p1
 
 # Similar or overlapping boxes do not establish that confounding is absent.

@@ -37,6 +37,7 @@ library(ggplot2)
 
 url <- paste0("https://raw.githubusercontent.com/profjamal/causality/main/",
               "data/smoking_cohort_demo.csv")
+
 dat_ori <- read.csv(url)
 
 # If data already in the folder: dat_ori <- read.csv("data/smoking_cohort.csv")
@@ -63,6 +64,7 @@ dat <- dat %>%
     asbestos = factor(asbestos, levels = c(0, 1), labels = c("No", "Yes")),
     abstinent = factor(abstinent, levels = c(0, 1), labels = c("No", "Yes"))
   )
+
 var_label(dat) <- list(
   stop_smoke = "Baseline smoking status",
   abstinent = "Sustained abstinence (months 2–12)",
@@ -120,7 +122,9 @@ dag <- dagitty('dag {
   C -> abstinent
   C -> lung_ca
 }')
+
 plot(dag)
+
 adjustmentSets(dag)  # Total effect: adjust for C.
 
 
@@ -144,6 +148,7 @@ tab <- dat %>%
                     income_pc ~ "wilcox.test",
                     c(asbestos, abstinent, lung_ca) ~ "chisq.test.no.correct")) %>%
   modify_caption("Participant characteristics and follow-up outcomes by baseline smoking status")
+
 tab
 
 # Group comparisons are descriptive; they do not select adjustment variables.
@@ -158,6 +163,7 @@ tab
 
 fit_m <- glm(abstinent ~ stop_smoke + age + pack_yr + income_pc + asbestos,
              family = binomial(), data = dat)
+
 summary(fit_m)
 
 # Coefficients are log-odds; they are not the indirect effect.
@@ -169,6 +175,7 @@ summary(fit_m)
 
 fit_y <- glm(lung_ca ~ stop_smoke + abstinent + age + pack_yr + income_pc + asbestos,
              family = binomial(), data = dat)
+
 summary(fit_y)
 
 # The stop_smoke coefficient is adjusted for abstinence and baseline factors.
@@ -184,6 +191,7 @@ set.seed(8311)
 med <- mediate(fit_m, fit_y, treat = "stop_smoke", mediator = "abstinent",
                control.value = "Continued smoking", treat.value = "Stopped smoking",
                sims = 1000, cluster = dat$clinic)
+
 summary(med)
 
 # Quasi-Bayesian simulation CIs allow for clinic clustering.
@@ -228,6 +236,7 @@ ft_desc <- as_flex_table(tab) %>%
   width(j = 1, width = 1.6) %>%
   width(j = 2:4, width = 1.3) %>%
   width(j = 5, width = 0.6)
+
 save_as_docx(ft_desc,
              path = "output/tables/s07_descriptive.docx")
 
@@ -237,6 +246,7 @@ p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
   theme_dag() +
   scale_x_continuous(expand = expansion(mult = 0.2)) +
   scale_y_continuous(expand = expansion(mult = 0.15))
+
 ggsave("output/figures/mediation_dag.png", p_dag,
        width = 7, height = 5, dpi = 300)
 
@@ -260,7 +270,9 @@ res <- data.frame(
   Lower = c(med$d.avg.ci[1], med$z.avg.ci[1], med$tau.ci[1], med$n.avg.ci[1]),
   Upper = c(med$d.avg.ci[2], med$z.avg.ci[2], med$tau.ci[2], med$n.avg.ci[2])
 )
+
 res[, 2:4] <- round(100 * res[, 2:4], 2)  # Risk differences: pp; proportion mediated: %.
+
 res$`95% CI` <- paste(res$Lower, "to", res$Upper)
 
 # Display the results in the RStudio Viewer.
@@ -268,6 +280,7 @@ res$`95% CI` <- paste(res$Lower, "to", res$Upper)
 tab_med <- flextable(res[, c("Measure", "Estimate", "95% CI")]) %>%
   colformat_double(digits = 2) %>%
   autofit()
+
 tab_med
 
 save_as_docx(tab_med, path = "output/tables/s07_results.docx")
@@ -279,6 +292,7 @@ save_as_docx(tab_med, path = "output/tables/s07_results.docx")
 
 fit_c <- glm(lung_ca ~ stop_smoke + age + pack_yr + income_pc + asbestos,
              family = binomial(), data = dat)
+
 summary(fit_c)
 
 # Logistic coefficients do not give the additive risk decomposition.
@@ -286,4 +300,5 @@ summary(fit_c)
 # Decomposition check on the risk scale
 
 med$tau.coef                 # total
+
 med$z.avg + med$d.avg        # direct + indirect = total

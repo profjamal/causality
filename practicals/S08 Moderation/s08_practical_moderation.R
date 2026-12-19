@@ -37,6 +37,7 @@ library(ggplot2)
 
 url <- paste0("https://raw.githubusercontent.com/profjamal/causality/main/",
               "data/smoking_cohort_demo.csv")
+
 dat_ori <- read.csv(url)
 
 # If data already in the folder: dat_ori <- read.csv("data/smoking_cohort.csv")
@@ -125,7 +126,9 @@ dag <- dagitty('dag {
   C -> asbestos
   C -> lung_ca
 }')
+
 plot(dag)
+
 adjustmentSets(dag)
 
 # Adjust for C; include asbestos and its interaction to estimate group effects.
@@ -146,6 +149,7 @@ tab_group <- dat %>%
   ) %>%
   add_p(test = lung_ca ~ "chisq.test.no.correct") %>%
   modify_caption("Lung cancer by baseline smoking group")
+
 tab_group
 
 # Percentages are within each smoking group; compare the Yes row.
@@ -164,6 +168,7 @@ tab_cancer <- dat %>%
       add_p(test = lung_ca ~ "chisq.test.no.correct")
   ) %>%
   modify_caption("Lung cancer by smoking status, within each asbestos group")
+
 tab_cancer
 
 # Read the Yes row for cancer %. These comparisons are unadjusted.
@@ -183,6 +188,7 @@ tab_desc <- dat %>%
   ) %>%
   add_overall() %>%
   modify_caption("Baseline characteristics by previous asbestos exposure")
+
 tab_desc
 
 
@@ -193,6 +199,7 @@ tab_desc
 
 fit <- glm(lung_ca ~ stop_smoke * asbestos + age + sex + pack_yr + income_1k,
            family = binomial(), data = dat)
+
 summary(fit)
 
 # * includes stop_smoke + asbestos + stop_smoke:asbestos.
@@ -214,7 +221,9 @@ exp(cbind(OR = coef(fit), confint(fit)))
 
 fit_yes <- update(fit, data = dat %>%
                     mutate(asbestos = relevel(asbestos, ref = "Yes")))
+
 exp(cbind(OR = coef(fit_yes), confint(fit_yes)))
+
 # Both fits use everyone; only the asbestos reference changes. dat is unchanged.
 # In each output, read the stop_smoke row for the group-specific OR and 95% CI.
 # Report these together with the interaction test from summary(fit) in 4a.
@@ -242,7 +251,9 @@ exp(cbind(OR = coef(fit_yes), confint(fit_yes)))
 # Analysis 7. Save tables and figures ----
 
 save_as_docx(as_flex_table(tab_group), path = "output/tables/s08_groups.docx")
+
 save_as_docx(as_flex_table(tab_cancer), path = "output/tables/s08_cancer_groups.docx")
+
 save_as_docx(as_flex_table(tab_desc), path = "output/tables/s08_descriptive.docx")
 
 
@@ -253,6 +264,7 @@ p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
   theme_dag() +
   scale_x_continuous(expand = expansion(mult = 0.25)) +
   scale_y_continuous(expand = expansion(mult = 0.15))
+
 ggsave("output/figures/s08_dag.png", p_dag, width = 9, height = 6, dpi = 300)
 
 # Summary: fit the interaction, show each group OR, and answer the question.
@@ -286,6 +298,7 @@ dag_int <- dagitty('dag {
   C -> asbestos
   C -> lung_ca
 }')
+
 plot(dag_int)
 
 # interaction represents stop_smoke × asbestos; the drawing does not prove it exists.
@@ -298,6 +311,7 @@ p_int <- ggdag(dag_int, node = FALSE, text = FALSE) +
   theme_dag() +
   scale_x_continuous(expand = expansion(mult = 0.25)) +
   scale_y_continuous(expand = expansion(mult = 0.15))
+
 ggsave("output/figures/s08_interaction_dag.png", p_int,
        width = 9, height = 6, dpi = 300)
 
@@ -324,6 +338,7 @@ ft_risk <- flextable(comp) %>%
   colformat_double(digits = 1) %>%
   autofit() %>%
   add_footer_lines("Difference = continued minus stopped, in percentage points (pp). Unadjusted observed comparisons.")
+
 ft_risk
 
 p_risk <- ggplot(risk, aes(x = stop_smoke, y = cancer_pct, fill = stop_smoke)) +
@@ -335,12 +350,14 @@ p_risk <- ggplot(risk, aes(x = stop_smoke, y = cancer_pct, fill = stop_smoke)) +
        title = "Compare continued with stopped smoking within each asbestos group") +
   theme_minimal() +
   theme(legend.position = "none")
+
 p_risk
 
 # Compare the two bars WITHIN each panel, then compare those differences.
 # The differences are unadjusted percentage points, not adjusted OR interaction.
 
 save_as_docx(ft_risk, path = "output/tables/s08_risk_comparison.docx")
+
 ggsave("output/figures/s08_risk_comparison.png", p_risk,
        width = 9, height = 5, dpi = 300)
 
@@ -349,11 +366,13 @@ ggsave("output/figures/s08_risk_comparison.png", p_risk,
 
 tab_no <- tbl_regression(fit, exponentiate = TRUE, include = stop_smoke) %>%
   modify_caption("Cessation vs continued smoking: no asbestos exposure")
+
 tab_no
 
 
 tab_yes <- tbl_regression(fit_yes, exponentiate = TRUE, include = stop_smoke) %>%
   modify_caption("Cessation vs continued smoking: asbestos exposure")
+
 tab_yes
 
 save_as_docx(as_flex_table(tab_no), as_flex_table(tab_yes),
@@ -402,6 +421,7 @@ tab_result <- flextable(res) %>%
     "The model includes both main effects and their interaction. The asbestos main-effect row is omitted here.",
     "OR = odds ratio; CI = confidence interval. CIs: profile likelihood; p-values: Wald tests."
   ))
+
 tab_result
 
 save_as_docx(tab_result, path = "output/tables/s08_combined_results.docx")

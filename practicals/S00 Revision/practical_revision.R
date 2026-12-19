@@ -33,6 +33,7 @@ library(flextable)
 # Setup 3. Import the raw data: dat_ori
 
 url <- "https://raw.githubusercontent.com/profjamal/biostatistics/main/healthstatus.csv"
+
 dat_ori <- read.csv(url)
 
 # Offline: replace the line above with dat_ori <- read.csv("data/healthstatus.csv")
@@ -59,6 +60,7 @@ dat <- dat %>%
     bp = factor(if_else(sbp >= 140 | dbp >= 90, "High", "Not high"),
                 levels = c("Not high", "High"))
   )
+
 var_label(dat) <- list(
   id = "Participant ID",
   weight_kg = "Weight (kg)",
@@ -121,6 +123,7 @@ p_age <- ggplot(dat, aes(age)) +
                             sd = sd(dat$age, na.rm = TRUE))) +
   labs(x = "Age (years)", y = "Density") +
   theme_minimal()
+
 p_age
 
 # Look for symmetry and long tails. Use mean (SD) if roughly symmetric;
@@ -138,6 +141,7 @@ tab <- dat %>%
     statistic = list(all_continuous() ~ "{mean} ({sd})",
                      all_categorical() ~ "{n} ({p}%)")
   )
+
 tab
 
 
@@ -150,6 +154,7 @@ p_sbp <- ggplot(dat, aes(ex, sbp)) +
   geom_boxplot(fill = "lightblue") +
   labs(x = "Exercise level", y = "Systolic BP (mmHg)") +
   theme_minimal()
+
 p_sbp
 
 # 4b. Compare characteristics by BP status
@@ -165,6 +170,7 @@ tab_bp <- dat %>%
     statistic = all_continuous() ~ "{mean} ({sd})"
   ) %>%
   add_p(test = list(age ~ "t.test", all_categorical() ~ "fisher.test"))
+
 tab_bp
 
 # Compare the two BP columns. These are unadjusted associations.
@@ -191,17 +197,21 @@ tab_bp
 # Convert the tables for Word. The path gives the folder and filename.
 
 ft1 <- as_flex_table(tab)
+
 save_as_docx("Participant characteristics" = ft1,
              path = "output/tables/revision_tables.docx")
 
 # Save the bivariable table after viewing it in RStudio.
 
 ft_bp <- as_flex_table(tab_bp)
+
 save_as_docx("Characteristics by blood pressure status" = ft_bp,
              path = "output/tables/revision_bp_bivariable.docx")
 
 ggsave("output/figures/age.png", p_age, width = 6, height = 4, dpi = 300)
+
 ggsave("output/figures/sbp_exercise.png", p_sbp, width = 6, height = 4, dpi = 300)
+
 write.csv(dat, "data/health_clean.csv", row.names = FALSE)
 
 # In RStudio's Files pane, open output > tables or output > figures.
@@ -219,21 +229,25 @@ p_ex <- ggplot(dat, aes(ex)) +
   geom_bar(fill = "steelblue") +
   labs(x = "Exercise level", y = "Count") +
   theme_minimal()
+
 p_ex
 
 p_age_sbp <- ggplot(dat, aes(age, sbp)) +
   geom_point() +
   labs(x = "Age (years)", y = "Systolic BP (mmHg)") +
   theme_minimal()
+
 p_age_sbp
 
 ggsave("output/figures/exercise.png", p_ex, width = 6, height = 4, dpi = 300)
+
 ggsave("output/figures/age_sbp.png", p_age_sbp, width = 6, height = 4, dpi = 300)
 
 
 # OPTIONAL: a DAG for a future causal study
 
 # Install once if needed: install.packages(c("dagitty", "ggdag"))
+
 library(dagitty)
 library(ggdag)
 
@@ -251,7 +265,9 @@ dag <- dagitty('dag {
   C -> bp
   ex -> bp
 }')
+
 plot(dag)
+
 adjustmentSets(dag)
 
 # The suggested set is C under this simplified structure.
@@ -263,4 +279,5 @@ p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
   theme_dag() +
   scale_x_continuous(expand = expansion(mult = 0.25)) +
   scale_y_continuous(expand = expansion(mult = 0.15))
+
 ggsave("output/figures/revision_dag.png", p_dag, width = 7, height = 5, dpi = 300)

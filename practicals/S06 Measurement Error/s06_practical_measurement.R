@@ -40,6 +40,7 @@ url <- paste0(
   "https://raw.githubusercontent.com/profjamal/causality/main/",
   "data/smoking_cohort_demo.csv"
 )
+
 dat_ori <- read.csv(url)
 
 # Offline: dat_ori <- read.csv("data/smoking_cohort.csv")
@@ -65,6 +66,7 @@ dat <- dat %>%
     lung_ca = factor(lung_ca, levels = c(0, 1), labels = c("No", "Yes")),
     sex = factor(sex, levels = c("female", "male"), labels = c("Female", "Male"))
   )
+
 var_label(dat) <- list(
   stop_smoke = "Baseline smoking status",
   lung_ca = "Later lung cancer",
@@ -122,7 +124,9 @@ dag <- dagitty('dag {
   stop_smoke -> lung_ca
   stop_smoke -> smoke_rec
 }')
+
 plot(dag)
+
 adjustmentSets(dag)
 
 # C is the proposed baseline adjustment set: age, sex, pack-years and income.
@@ -140,6 +144,7 @@ desc <- tbl_summary(
   statistic = list(all_continuous() ~ "{mean} ({sd})",
                    income_pc ~ "{median} ({p25}, {p75})")
 )
+
 desc
 
 # Compare the groups; these summaries do not select adjustment variables.
@@ -160,10 +165,12 @@ sp <- 0.90
 # Original cessation: pr = 0.80; original smoking: pr = 1 - 0.90 = 0.10.
 
 pr <- ifelse(dat$stop_smoke == "Stopped smoking", se, 1 - sp)
+
 set.seed(8316)
 dat$smoke_rec <- factor(rbinom(nrow(dat), size = 1, prob = pr),
                         levels = c(0, 1),
                         labels = c("Continued smoking", "Stopped smoking"))
+
 var_label(dat) <- list(
   smoke_rec = "Recorded smoking status"
 )
@@ -179,6 +186,7 @@ var_label(dat) <- list(
 # Descriptive check 1: compare original and recorded cessation status.
 
 ct <- table(Original = dat$stop_smoke, Recorded = dat$smoke_rec)
+
 ct
 
 # Rows and columns use the same labelled smoking categories.
@@ -188,7 +196,9 @@ ct
 # Descriptive check 2: calculate sensitivity, then specificity.
 
 se_obs <- mean(dat$smoke_rec[dat$stop_smoke == "Stopped smoking"] == "Stopped smoking")
+
 sp_obs <- mean(dat$smoke_rec[dat$stop_smoke == "Continued smoking"] == "Continued smoking")
+
 c(Sensitivity = se_obs, Specificity = sp_obs)
 
 # Expect observed values close to 0.80 and 0.90, not exactly equal.
@@ -219,6 +229,7 @@ fit1 <- svyglm(lung_ca ~ smoke_rec + age + sex + pack_yr + income_pc,
 # Read the cessation row in the original-status model, then the recorded-status model.
 
 exp(cbind(OR = coef(fit0), confint(fit0)))
+
 exp(cbind(OR = coef(fit1), confint(fit1)))
 
 # OR < 1 means lower cancer odds. Is the recorded-status OR closer to 1?
@@ -278,20 +289,25 @@ ft1 <- flextable(acc) %>%
   set_header_labels(measure = "Measure", assumed = "Assumed", observed = "Observed") %>%
   colformat_double(digits = 3) %>%
   autofit()
+
 ft1
 
 t0 <- tbl_regression(fit0, exponentiate = TRUE, include = stop_smoke, show_single_row = stop_smoke,
                      label = list(stop_smoke ~ "Cessation vs continued smoking"))
+
 t1 <- tbl_regression(fit1, exponentiate = TRUE, include = smoke_rec, show_single_row = smoke_rec,
                      label = list(smoke_rec ~ "Cessation vs continued smoking"))
+
 tab <- tbl_stack(list(t0, t1), group_header = c(
   "Original simulated status", "Imperfect recorded status"))
+
 tab
 
 # Convert the accuracy data frame and the gtsummary model table.
 
 ft2 <- as_flex_table(tab) %>%
   set_table_properties(layout = "autofit", width = 1)
+
 save_as_docx("Cohort characteristics" = as_flex_table(desc),
              "Cessation recording accuracy" = ft1,
              "Original and recorded cessation associations" = ft2,
@@ -309,6 +325,7 @@ by_ca <- dat %>%
   summarise(n = n(),
             se = mean(smoke_rec[stop_smoke == "Stopped smoking"] == "Stopped smoking"),
             sp = mean(smoke_rec[stop_smoke == "Continued smoking"] == "Continued smoking"), .groups = "drop")
+
 by_ca
 
 # lung_ca is labelled No / Yes.

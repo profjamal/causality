@@ -41,6 +41,7 @@ library(semPlot)
 
 url <- paste0("https://raw.githubusercontent.com/profjamal/causality/main/",
               "data/smoking_cohort_demo.csv")
+
 dat_ori <- read.csv(url)
 
 # Offline alternative: dat_ori <- read.csv("data/smoking_cohort.csv")
@@ -56,7 +57,9 @@ dat <- dat_ori %>%
 # Check every selected variable before analysis.
 
 nrow(dat)
+
 colSums(is.na(dat))
+
 md.pattern(dat, plot = FALSE)
 
 
@@ -131,7 +134,9 @@ dag <- dagitty('dag {
   income_1k -> dep
   income_1k -> stop_smoke
 }')
+
 plot(dag)
+
 adjustmentSets(dag)
 
 # Minimal set: income_1k. Age is an additional outcome predictor.
@@ -217,12 +222,15 @@ summary(fit, standardized = TRUE, fit.measures = TRUE, rsquare = TRUE,
 ft_desc <- as_flex_table(tab_desc) %>%
   fontsize(size = 10, part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
+
 save_as_docx(ft_desc, path = "output/tables/s11_descriptive.docx")
+
 p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
   geom_dag_label(aes(label = name), fill = "white", size = 3.5) +
   theme_dag() +
   scale_x_continuous(expand = expansion(mult = 0.2)) +
   scale_y_continuous(expand = expansion(mult = 0.15))
+
 ggsave("output/figures/s11_structure.png", p_dag, width = 10, height = 7, dpi = 300)
 
 p_sem <- qgraph::qgraph(p_sem, filetype = "png", filename = "output/figures/s11_sem_estimates",
@@ -247,7 +255,9 @@ miss <- data.frame(
   Missing = colSums(is.na(dat)),
   Percent = round(100 * colMeans(is.na(dat)), 2)
 )
+
 tab_miss <- flextable(miss) %>% autofit()
+
 tab_miss
 
 save_as_docx(tab_miss, path = "output/tables/s11_missing_data.docx")
@@ -259,11 +269,14 @@ save_as_docx(tab_miss, path = "output/tables/s11_missing_data.docx")
 # These tables format the same results; no model is fitted or tested again.
 
 fm <- fitMeasures(fit, c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr"))
+
 fit_res <- data.frame(Measure = c("Scaled CFI", "Scaled TLI", "Scaled RMSEA", "SRMR"),
                       Value = as.numeric(fm))
+
 tab_fit <- flextable(fit_res) %>%
   colformat_double(digits = 3) %>%
   autofit()
+
 tab_fit
 
 res <- parameterEstimates(fit, standardized = TRUE) %>%
@@ -284,6 +297,7 @@ tab_sem <- flextable(res) %>%
     "b and its 95% CI are unstandardised; Standardised = Std.all. CIs use robust-SE Wald calculations.",
     "The first unstandardised loading is fixed at 1 to set the latent scale; it has no estimated CI or p-value."
   ))
+
 tab_sem
 
 
