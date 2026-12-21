@@ -21,7 +21,7 @@ dir.create("output/figures")
 
 # Setup 2. Install and load packages ----
 
-# Install or update these packages before running the practical:
+# Install once if needed; restart R after installing or updating packages.
 # install.packages(c("dplyr", "labelled", "dagitty", "ggdag", "ggplot2",
 #                    "gtsummary", "flextable", "mice", "lavaan", "lavaan.mi", "semPlot"))
 
@@ -53,8 +53,7 @@ dat_ori <- read.csv(url)
 # Use the observed cancer outcome; keep its missing values.
 
 dat <- dat_ori %>%
-  select(id, clinic = clinic_id, support = clinic_support,
-         depriv = clinic_deprivation,
+  select(id, clinic = clinic_id,
          age, sex, pack_yr, income_pc,
          cigs_day = cigarettes_per_day, urge = morning_urgency,
          withdraw = withdrawal_score, stop_smoke = cessation,
@@ -92,8 +91,6 @@ dat <- dat %>%
 
 var_label(dat) <- list(
   id = "Participant ID", clinic = "Clinic ID",
-  support = "Clinic cessation-support score",
-  depriv = "Clinic deprivation score",
   age = "Age (years)", sex = "Sex", male = "Male (1 vs 0)",
   pack_yr = "Baseline pack-years",
   income_pc = "Annual income (RM per person)",
@@ -147,7 +144,7 @@ sum(!complete.cases(dat))
 dag <- dagitty('dag {
   stop_smoke [exposure, pos="1,0"]
   lung_ca [outcome, pos="7,0"]
-  abstinent [pos="4,0"]
+  abstinent [pos="4,3"]
   dep [latent, pos="-1,3"]
   cigs_day [pos="-3,6"]
   urge [pos="0,6"]
@@ -156,9 +153,7 @@ dag <- dagitty('dag {
   pack_yr [pos="-1,-3"]
   male [pos="2,-5"]
   asbestos [pos="5,-3"]
-  income_1k [pos="-4,3"]
-  support [pos="-4,0"]
-  depriv [pos="-6,5"]
+  income_1k [pos="-4,2"]
   dep -> cigs_day; dep -> urge; dep -> withdraw
   dep -> pack_yr; dep -> stop_smoke
   age -> pack_yr; age -> stop_smoke
@@ -166,8 +161,6 @@ dag <- dagitty('dag {
   income_1k -> dep; income_1k -> stop_smoke
   income_1k -> abstinent; income_1k -> lung_ca
   income_1k -> asbestos; male -> asbestos
-  depriv -> income_1k; depriv -> dep
-  support -> stop_smoke
   pack_yr -> abstinent; pack_yr -> lung_ca
   asbestos -> lung_ca
   stop_smoke -> abstinent; stop_smoke -> lung_ca
@@ -213,7 +206,7 @@ tab_obs
 tab_desc <- dat %>%
   tbl_summary(by = stop_smoke,
     include = c(age, sex, pack_yr, income_pc, cigs_day, urge, withdraw,
-                asbestos, abstinent, lung_ca, support, depriv),
+                asbestos, abstinent, lung_ca),
     statistic = list(all_continuous() ~ "{mean} ({sd})",
                      income_pc ~ "{median} ({p25}, {p75})")) %>%
   add_overall() %>%
@@ -273,10 +266,9 @@ imp$loggedEvents
 
 mod0 <- '
   dep =~ cigs_day + urge + withdraw
-  income_1k ~ depriv
-  dep ~ income_1k + depriv
+  dep ~ income_1k
   pack_yr ~ dep + age
-  stop_smoke ~ dep + age + income_1k + support
+  stop_smoke ~ dep + age + income_1k
   lung_ca ~ c(c0, c1)*stop_smoke + age + male + pack_yr + income_1k
 '
 
@@ -284,10 +276,9 @@ mod0 <- '
 
 mod1 <- '
   dep =~ cigs_day + urge + withdraw
-  income_1k ~ depriv
-  dep ~ income_1k + depriv
+  dep ~ income_1k
   pack_yr ~ dep + age
-  stop_smoke ~ dep + age + income_1k + support
+  stop_smoke ~ dep + age + income_1k
   abstinent ~ stop_smoke + age + pack_yr + income_1k
   lung_ca ~ stop_smoke + abstinent + age + male + pack_yr + income_1k
 '
