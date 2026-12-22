@@ -80,10 +80,7 @@ dat <- dat %>%
          lung_ca = factor(lung_ca, levels = c(0, 1),
                           labels = c("No", "Yes")),
          income_1k = income_pc / 1000,
-         clinic = factor(clinic),
-         obs = ifelse(is.na(lung_ca), 0, 1),
-         status = factor(obs, levels = c(1, 0),
-                         labels = c("Observed", "Missing")))
+         clinic = factor(clinic))
 
 var_label(dat) <- list(
   id = "Participant ID", clinic = "Clinic ID",
@@ -97,8 +94,7 @@ var_label(dat) <- list(
   stop_smoke = "Baseline smoking status",
   abstinent = "Sustained abstinence (months 2-12)",
   asbestos = "Prior asbestos exposure",
-  lung_ca = "Lung cancer after year 1 through year 20",
-  obs = "Cancer outcome observed", status = "Cancer outcome status"
+  lung_ca = "Lung cancer after year 1 through year 20"
 )
 
 head(dat, 10)
@@ -183,20 +179,7 @@ adjustmentSets(dag)
 # 1. Describe the data ----
 
 
-# 1a. Compare participants with observed and missing cancer outcomes ----
-
-tab_obs <- dat %>%
-  tbl_summary(by = status,
-    include = c(stop_smoke, age, sex, pack_yr, income_pc, asbestos),
-    statistic = list(all_continuous() ~ "{mean} ({sd})",
-                     income_pc ~ "{median} ({p25}, {p75})")) %>%
-  modify_caption("Baseline characteristics by cancer-outcome observation status")
-
-tab_obs
-
-# Group differences can suggest selection; they do not prove MAR or MCAR.
-
-# 1b. Describe the cohort ----
+# 1a. Describe the cohort ----
 
 tab_desc <- dat %>%
   tbl_summary(by = stop_smoke,
@@ -210,7 +193,7 @@ tab_desc <- dat %>%
 tab_desc
 
 
-# 1c. Compare cancer within asbestos groups ----
+# 1b. Compare cancer within asbestos groups ----
 
 tab_ca <- dat %>%
   tbl_strata(strata = asbestos,
@@ -367,16 +350,11 @@ ft_desc <- as_flex_table(tab_desc) %>%
   fontsize(size = 10, part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
 
-ft_obs <- as_flex_table(tab_obs) %>%
-  fontsize(size = 10, part = "all") %>%
-  set_table_properties(layout = "autofit", width = 1)
-
 ft_ca <- as_flex_table(tab_ca) %>%
   fontsize(size = 10, part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
 
-save_as_docx("Outcome observation status" = ft_obs,
-             "Cohort" = ft_desc, "Cancer by asbestos" = ft_ca,
+save_as_docx("Cohort" = ft_desc, "Cancer by asbestos" = ft_ca,
              path = "output/tables/s12_descriptive.docx")
 
 
