@@ -1,5 +1,5 @@
 # STAT 8311 | Practical 12: Integrated SEM
-# Main analysis: prepare missing data; specify, fit, draw and summarise the SEM.
+# Main analysis: check missing data; specify, fit, draw and summarise the SEM.
 # Then compare asbestos groups and interpret the proposed abstinence pathway.
 # Descriptive tables are required; other presentation tables are optional.
 # Baseline cessation, sustained abstinence and later lung cancer.
@@ -23,7 +23,7 @@ dir.create("output/figures")
 
 # Install once if needed; restart R after installing or updating packages.
 # install.packages(c("dplyr", "labelled", "dagitty", "ggdag", "ggplot2",
-#                    "gtsummary", "flextable", "mice", "lavaan", "lavaan.mi", "semPlot"))
+#                    "gtsummary", "flextable", "lavaan", "semPlot"))
 
 library(dplyr)
 library(labelled)
@@ -32,9 +32,7 @@ library(ggdag)
 library(ggplot2)
 library(gtsummary)
 library(flextable)
-library(mice)
 library(lavaan)
-library(lavaan.mi)
 library(semPlot)
 
 
@@ -65,8 +63,6 @@ dat <- dat_ori %>%
 nrow(dat)
 
 colSums(is.na(dat))
-
-md.pattern(dat, plot = FALSE)
 
 
 # Setup 5. Set variable labels, values and factor levels: dat ----
@@ -178,8 +174,7 @@ adjustmentSets(dag)
 # Model 1 examines the overall adjusted association within asbestos groups.
 # Model 2 adds abstinence to examine the proposed mediating pathway.
 # Both retain the dependence measurement model and baseline relationships.
-# Use mice() to impute missing lung_ca values, then sem.mi() to fit and pool.
-# Keep the original missing values in dat. Interpret results under the MAR assumption.
+# Analyse participants with complete data for the SEM variables.
 
 
 # ANALYSIS ----
@@ -228,33 +223,22 @@ tab_ca <- dat %>%
 tab_ca
 
 
-# 2. Handle missing outcomes before fitting the SEM ----
+# 2. Prepare complete cases for the SEM ----
 
-# The setup identified missing cancer outcomes. Impute and check them first.
-# The formula preserves asbestos interactions and uses the dependence indicators.
+# Keep participants with complete data for the variables used in either model.
+# This is a complete-case analysis. dat_ori retains the original data.
 
-forms <- list(lung_ca = lung_ca ~ asbestos *
-  (stop_smoke + abstinent + age + male + pack_yr + income_1k +
-     cigs_day + urge + withdraw) + clinic)
+n_before <- nrow(dat)
 
-imp <- mice(dat %>% select(-id, -sex, -income_pc, -obs, -status),
-            m = 20, maxit = 10, formulas = forms, auxiliary = FALSE,
-            seed = 8312, printFlag = FALSE)
+dat <- dat %>%
+  filter(if_all(c(age, male, pack_yr, income_1k, cigs_day, urge, withdraw,
+                  stop_smoke, abstinent, asbestos, lung_ca), ~ !is.na(.x)))
 
-imp
+nrow(dat)
 
-# Inspect the trace plot and any logged problems before fitting the SEMs.
-# The formula selects the predictors; auxiliary = FALSE prevents extra ones.
-# Binary lung_ca uses logistic imputation. Other missing variables need a revised plan.
+n_before - nrow(dat)
 
-p_imp <- plot(imp, layout = c(2, 1))
-
-p_imp
-
-imp$loggedEvents
-
-# dat retains the original NAs. sem.mi() fits and pools all 20 imputations.
-# MAR is a working assumption; these checks do not prove it.
+# Compare the counts above and consider how missing outcomes may affect results.
 
 
 # 3. Fit and interpret the SEMs ----
@@ -286,14 +270,13 @@ mod1 <- '
 
 # 3b. Fit the models ----
 
-# sem.mi() fits and pools all imputations; sem() in Practical 11 used complete data.
-# group fits the two asbestos groups together; group.equal keeps loadings equal.
+# Fit both asbestos groups together; group.equal keeps factor loadings equal.
 
-fit0 <- sem.mi(mod0, data = imp, group = "asbestos", group.equal = "loadings",
+fit0 <- sem(mod0, data = dat, group = "asbestos", group.equal = "loadings",
             ordered = c("stop_smoke", "lung_ca"), estimator = "WLSMV",
             auto.cov.y = FALSE)
 
-fit1 <- sem.mi(mod1, data = imp, group = "asbestos", group.equal = "loadings",
+fit1 <- sem(mod1, data = dat, group = "asbestos", group.equal = "loadings",
             ordered = c("stop_smoke", "abstinent", "lung_ca"),
             estimator = "WLSMV", auto.cov.y = FALSE)
 
@@ -317,21 +300,19 @@ p_yes <- p_sem[[2]]
 
 # 3d. Read and interpret the results ----
 
-# Read each pooled summary once: convergence, N, scaled fit, loadings and paths.
+# Read each summary once: convergence, N, scaled fit, loadings and paths.
 
-sum0 <- summary(fit0, standardized = TRUE, ci = TRUE, fit.measures = TRUE,
-                 pool.robust = TRUE)
+sum0 <- summary(fit0, standardized = TRUE, ci = TRUE, fit.measures = TRUE)
 
 sum0
 
-sum1 <- summary(fit1, standardized = TRUE, ci = TRUE, fit.measures = TRUE,
-                 pool.robust = TRUE)
+sum1 <- summary(fit1, standardized = TRUE, ci = TRUE, fit.measures = TRUE)
 
 sum1
 
 # Model 1: read cessation -> cancer without conditioning on abstinence.
 # Model 2: read cessation -> abstinence, abstinence -> cancer, and the remaining
-# cessation -> cancer path. Report each estimate with its pooled 95% CI.
+# cessation -> cancer path. Report each estimate with its 95% CI.
 # Ordered outcomes use a probit scale; the diagram shows standardised estimates.
 
 
@@ -340,7 +321,7 @@ sum1
 # In Model 1, c0 is the No-asbestos path and c1 is the Yes-asbestos path.
 # Test their difference directly; do not compare the two subgroup p-values.
 
-test_mod <- lavTestWald.mi(fit0, "c0 == c1")
+test_mod <- lavTestWald(fit0, constraints = "c0 == c1")
 
 test_mod
 
@@ -364,11 +345,8 @@ test_mod
 # 1. Report the methods and results ----
 
 # Missing data: Report missing counts/percentages and affected participants.
-# Methods: State 20 logistic imputations, predictors, interactions, checks and working MAR.
-# Estimates, SEs and CIs are pooled; do not report just one imputation.
-# Describe observed outcomes,
-# the DAG, indicators, adjustment, WLSMV,
-# asbestos groups and the equal-loading assumption. Describe the pooled Wald test.
+# Methods: Describe the complete-case analysis, the DAG, indicators, adjustment,
+# WLSMV, asbestos groups, equal loadings and the Wald test.
 # Results: Report fit, group-specific cessation-cancer estimates, the path-
 # difference test, and the two linked abstinence paths with their CIs.
 
@@ -379,8 +357,7 @@ test_mod
 # There was __ evidence of differing paths on the model's probit scale.
 # The abstinence paths were __ with the proposed mediating mechanism.
 # These models do not establish a causal risk reduction or a proportion mediated.
-# The pooled analysis retains all participants under the imputation assumptions.
-# Departures from MAR, unmeasured confounding and shared-clinic effects remain concerns.
+# Complete-case selection may affect the findings.
 
 
 # 3. Save tables and figures ----
@@ -417,9 +394,6 @@ p_no <- qgraph::qgraph(p_no, filetype = "png",
 p_yes <- qgraph::qgraph(p_yes, filetype = "png",
            filename = "output/figures/s12_sem_asbestos", width = 12, height = 8)
 
-ggsave("output/figures/s12_imputation_trace.png", grid::grid.grabExpr(print(p_imp), width = 8, height = 5),
-       width = 8, height = 5, dpi = 300, bg = "white")
-
 # Summary: distinguish adjustment, mediation, moderation and measurement.
 
 
@@ -427,102 +401,6 @@ ggsave("output/figures/s12_imputation_trace.png", grid::grid.grabExpr(print(p_im
 
 # OPTIONAL EXTRAS
 # Skip all sections below without affecting the analysis or descriptive tables.
-
-
-# OPTIONAL: a missingness presentation table
-
-# The main colSums()/md.pattern() checks already identify missing values.
-# This table only formats the counts and percentages for display and Word export.
-
-miss <- data.frame(
-  Variable = names(dat),
-  Missing = colSums(is.na(dat)),
-  Percent = round(100 * colMeans(is.na(dat)), 2)
-)
-
-tab_miss <- flextable(miss) %>% autofit()
-
-tab_miss
-
-save_as_docx(tab_miss, path = "output/tables/s12_missing_data.docx")
-
-
-# OPTIONAL: presentation tables from the existing pooled results
-
-# These tables format the summaries and group test already interpreted above.
-# They fit no new model and repeat no hypothesis test.
-
-# Present Model 1 estimates ----
-
-res0 <- parameterEstimates.mi(fit0) %>%
-  filter(lhs == "lung_ca", op == "~", rhs == "stop_smoke") %>%
-  mutate(Asbestos = c("No", "Yes")[group],
-         CI = paste(round(ci.lower, 3), "to", round(ci.upper, 3)),
-         p = style_pvalue(pvalue)) %>%
-  select(Asbestos, b = est, CI, p)
-
-tab_total <- flextable(res0) %>%
-  set_header_labels(b = "Probit coefficient", CI = "95% CI", p = "p-value") %>%
-  colformat_double(j = "b", digits = 3) %>%
-  autofit() %>%
-  set_table_properties(layout = "autofit", width = 1) %>%
-  add_footer_lines("Pooled across 20 imputations; mediator omitted. Adjusted for age, sex, baseline pack-years and annual income. Coefficients use the probit response scale.")
-
-tab_total
-
-mod_res <- data.frame(Test = "Equal cessation-cancer paths",
-                      F = test_mod["F"], df1 = test_mod["df1"],
-                      df2 = test_mod["df2"],
-                      p = style_pvalue(test_mod["pvalue"]))
-
-tab_mod <- flextable(mod_res) %>%
-  set_header_labels(F = "Pooled Wald F", df1 = "Numerator df",
-                    df2 = "Denominator df", p = "p-value") %>%
-  colformat_double(j = c("F", "df2"), digits = 2) %>%
-  autofit() %>%
-  set_table_properties(layout = "autofit", width = 1)
-
-tab_mod
-
-# Present Model 2 paths ----
-
-res1 <- parameterEstimates.mi(fit1, standardized = TRUE) %>%
-  filter(op == "~", lhs %in% c("abstinent", "lung_ca"),
-         rhs %in% c("stop_smoke", "abstinent")) %>%
-  mutate(Asbestos = c("No", "Yes")[group], Path = paste(lhs, "~", rhs),
-         CI = paste(round(ci.lower, 3), "to", round(ci.upper, 3)),
-         p = style_pvalue(pvalue)) %>%
-  select(Asbestos, Path, b = est, CI, Std = std.all, p)
-
-tab_paths <- flextable(res1) %>%
-  set_header_labels(b = "Estimate (b)", CI = "95% CI for b",
-                    Std = "Standardised", p = "p-value") %>%
-  colformat_double(j = c("b", "Std"), digits = 3) %>%
-  autofit() %>%
-  set_table_properties(layout = "autofit", width = 1) %>%
-  add_footer_lines("b and its CI are unstandardised; Std = Std.all. Estimates and t-based CIs are pooled across 20 imputations. Ordered endogenous paths concern underlying response propensities.")
-
-tab_paths
-
-fm0 <- sum0$fit[c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr")]
-
-fm1 <- sum1$fit[c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr")]
-
-fit_res <- data.frame(Model = c("1: Mediator omitted", "2: Abstinence pathway"),
-                      rbind(fm0, fm1), row.names = NULL)
-
-tab_fit <- flextable(fit_res) %>%
-  set_header_labels(cfi.scaled = "Scaled CFI", tli.scaled = "Scaled TLI",
-                    rmsea.scaled = "Scaled RMSEA", srmr = "SRMR") %>%
-  colformat_double(j = 2:5, digits = 3) %>%
-  autofit() %>%
-  set_table_properties(layout = "autofit", width = 1)
-
-tab_fit
-
-save_as_docx("Model 1" = tab_total, "Moderation test" = tab_mod,
-             "Model 2 paths" = tab_paths, "Model fit" = tab_fit,
-             path = "output/tables/s12_sem_results.docx")
 
 
 # OPTIONAL: challenge the conclusion
