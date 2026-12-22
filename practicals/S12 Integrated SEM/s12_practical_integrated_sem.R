@@ -23,7 +23,7 @@ dir.create("output/figures")
 
 # Install once if needed; restart R after installing or updating packages.
 # install.packages(c("dplyr", "labelled", "dagitty", "ggdag", "ggplot2",
-#                    "gtsummary", "flextable", "lavaan", "semPlot"))
+#                    "gtsummary", "flextable", "tidyr", "lavaan", "semPlot"))
 
 library(dplyr)
 library(labelled)
@@ -32,6 +32,7 @@ library(ggdag)
 library(ggplot2)
 library(gtsummary)
 library(flextable)
+library(tidyr)
 library(lavaan)
 library(semPlot)
 
@@ -379,6 +380,60 @@ p_yes <- qgraph::qgraph(p_yes, filetype = "png",
 
 # OPTIONAL EXTRAS
 # Skip all sections below without affecting the analysis or descriptive tables.
+
+
+# OPTIONAL: one table for reporting ----
+
+# Collect the key paths from the two fitted models.
+
+res <- bind_rows(
+  parameterEstimates(fit0, ci = TRUE) %>% mutate(model = "Model 1"),
+  parameterEstimates(fit1, ci = TRUE) %>% mutate(model = "Model 2")
+) %>%
+  filter(op == "~", (lhs == "lung_ca" & rhs == "stop_smoke") |
+           (model == "Model 2" & lhs == "abstinent" & rhs == "stop_smoke") |
+           (model == "Model 2" & lhs == "lung_ca" & rhs == "abstinent")) %>%
+  mutate(Path = case_when(
+    model == "Model 1" ~ "Model 1: Cessation → lung cancer",
+    lhs == "abstinent" ~ "Model 2: Cessation → abstinence",
+    rhs == "abstinent" ~ "Model 2: Abstinence → lung cancer",
+    TRUE ~ "Model 2: Cessation → lung cancer"),
+    Asbestos = c("No asbestos", "Asbestos")[group],
+    Result = sprintf("%.2f (%.2f to %.2f)", est, ci.lower, ci.upper)) %>%
+  select(Path, Asbestos, Result) %>%
+  arrange(match(Path, c("Model 1: Cessation → lung cancer",
+                        "Model 2: Cessation → abstinence",
+                        "Model 2: Abstinence → lung cancer",
+                        "Model 2: Cessation → lung cancer"))) %>%
+  pivot_wider(names_from = Asbestos, values_from = Result)
+
+fit0_measures <- fitMeasures(fit0, c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr"))
+
+fit1_measures <- fitMeasures(fit1, c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr"))
+
+# The table reports unstandardised probit coefficients and 95% confidence intervals.
+
+tab_sem <- flextable(res) %>%
+  set_caption("SEM results by asbestos exposure") %>%
+  set_header_labels(Path = "Model and relationship",
+                    `No asbestos` = "No asbestos: estimate (95% CI)",
+                    Asbestos = "Asbestos: estimate (95% CI)") %>%
+  autofit() %>%
+  add_footer_lines(c(
+    sprintf("Complete cases: %d; excluded: %d.", nrow(dat), n_before - nrow(dat)),
+    sprintf("Wald test of Model 1 group difference: chi-square(%d) = %.2f, %s.",
+            test_mod$df, test_mod$stat, style_pvalue(test_mod$p.value, prepend_p = TRUE)),
+    sprintf("Model 1 fit: CFI %.3f; TLI %.3f; RMSEA %.3f; SRMR %.3f.",
+            fit0_measures[1], fit0_measures[2], fit0_measures[3], fit0_measures[4]),
+    sprintf("Model 2 fit: CFI %.3f; TLI %.3f; RMSEA %.3f; SRMR %.3f.",
+            fit1_measures[1], fit1_measures[2], fit1_measures[3], fit1_measures[4]),
+    "Model 1 omits abstinence; Model 2 includes abstinence. CFI, TLI and RMSEA are scaled.",
+    "Coefficients and CIs are unstandardised and on the probit scale. Cancer paths adjust for age, sex, pack-years and income; the abstinence path adjusts for age, pack-years and income."
+  ))
+
+tab_sem
+
+save_as_docx(tab_sem, path = "output/tables/s12_sem_results.docx")
 
 
 # OPTIONAL: challenge the conclusion
