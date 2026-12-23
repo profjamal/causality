@@ -3,6 +3,38 @@
 # Descriptive tables are required; other presentation tables are optional.
 
 
+# THE PROBLEM ----
+
+# Cessation may influence later cancer through sustained abstinence.
+
+
+# QUESTION AND CAUSAL STRUCTURE ----
+
+# 1. State the causal question using PICO-T ----
+# Causal question: Among people aged 30–65 with a smoking history in the teaching clinic
+# cohort, would baseline cessation, compared with continued smoking, reduce lung cancer
+# after year 1 through year 20; how much of that effect operates through sustained
+# abstinence during months 2–12?
+# PICO-T (I/E is the exposure; no cessation programme is assigned).
+# P: People aged 30–65 with a smoking history in the teaching clinic cohort.
+# I/E: Baseline cessation (seven-day abstinence at the baseline visit).
+# C: Continued smoking at baseline.
+# O: Lung cancer.
+# T: Cancer after year 1 through year 20.
+# Mediator: sustained abstinence during months 2–12; month 1 is a grace period.
+#
+
+# Working DAG: cessation -> abstinence -> cancer, and cessation -> cancer.
+# Baseline common causes relate to these variables.
+
+
+# ANALYSIS PLAN ----
+
+# Fit the abstinence model and the cancer model, then use mediate() to estimate the effects.
+# Variables: stop_smoke, abstinent, lung_ca; age, pack_yr, income_pc, asbestos and clinic.
+# Draw and check the DAG after loading the packages below.
+
+
 # SETUP ----
 
 
@@ -78,38 +110,7 @@ var_label(dat) <- list(
 head(dat, 10)
 
 
-# CAUSAL THINKING ----
-
-
-# 1. State the causal question using PICO-T ----
-
-# Causal question: Among people aged 30–65 with a smoking history in the teaching clinic
-# cohort, would baseline cessation, compared with continued smoking, reduce lung cancer
-# after year 1 through year 20; how much of that effect operates through sustained
-# abstinence during months 2–12?
-# PICO-T (I/E is the exposure; no cessation programme is assigned).
-# P: People aged 30–65 with a smoking history in the teaching clinic cohort.
-# I/E: Baseline cessation (seven-day abstinence at the baseline visit).
-# C: Continued smoking at baseline.
-# O: Lung cancer.
-# T: Cancer after year 1 through year 20.
-# Mediator: sustained abstinence during months 2–12; month 1 is a grace period.
-#
-# Mediation separates total, indirect and direct effects under causal assumptions.
-
-
-# 2. DAG, adjustment and analysis plan ----
-
-# Fit TWO logistic models using the SAME participants:
-# Model 1: cessation and baseline factors predict sustained abstinence.
-# Model 2: cessation, abstinence and baseline factors predict cancer.
-# Then combine their predictions to estimate indirect, direct and total effects.
-# Does stopping smoking at baseline reduce later lung cancer risk
-# through sustained abstinence during months 2–12?
-# X = stop_smoke; M = abstinent; Y = lung_ca.
-# C = age, baseline pack-years, income and prior asbestos exposure.
-# C is display shorthand; all named variables remain in the models.
-# Use individual nodes to check which members need adjustment.
+# Draw the planned DAG and check adjustment ----
 
 dag <- dagitty('dag {
   stop_smoke [exposure, pos="0,0"]
