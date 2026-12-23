@@ -27,10 +27,11 @@
 # C: Continued smoking at baseline.
 # O: Lung cancer.
 # T: Cancer after year 1 through year 20.
-#
 
 # Working DAG: cessation -> cancer; common causes and outcome observation are considered.
 
+# An unmeasured common cause prevents a sufficient measured adjustment set.
+# The planned models adjust for age, sex, pack_yr and income_pc.
 
 # ANALYSIS PLAN ----
 
