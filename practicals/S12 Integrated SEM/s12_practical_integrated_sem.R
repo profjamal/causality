@@ -5,6 +5,33 @@
 # Baseline cessation, sustained abstinence and later lung cancer.
 
 
+# THE PROBLEM ----
+
+# Cessation, sustained abstinence, asbestos and prior dependence may all relate to later cancer.
+
+
+# QUESTION AND CAUSAL STRUCTURE ----
+
+# 1. State the causal question using PICO-T ----
+# Would baseline cessation reduce later lung cancer? Does the relationship
+# differ by asbestos exposure, and is abstinence a possible pathway?
+# P: Cohort members aged 30-65 with a smoking history.
+# I/E: Baseline cessation (seven-day abstinence).
+# C: Continued smoking at baseline.
+# O: Lung cancer after year 1 through year 20; some outcomes are missing.
+# T: Abstinence in months 2-12 precedes the cancer outcome.
+
+# Working DAG: cessation -> abstinence -> cancer, and cessation -> cancer.
+# Asbestos defines the comparison groups; baseline factors have their stated roles.
+
+
+# ANALYSIS PLAN ----
+
+# Fit a model without abstinence and a model with abstinence; compare asbestos groups.
+# Variables: stop_smoke, lung_ca, abstinent, asbestos, age, sex, pack_yr, income and three dependence indicators.
+# Draw and check the DAG after loading the packages below.
+
+
 # SETUP ----
 
 
@@ -114,25 +141,7 @@ sum(!complete.cases(dat))
 # Here only lung_ca is incomplete. Review the pattern before choosing a method.
 
 
-# CAUSAL THINKING ----
-
-
-# 1. State the causal question using PICO-T ----
-
-# Would baseline cessation reduce later lung cancer? Does the relationship
-# differ by asbestos exposure, and is abstinence a possible pathway?
-# P: Cohort members aged 30-65 with a smoking history.
-# I/E: Baseline cessation (seven-day abstinence).
-# C: Continued smoking at baseline.
-# O: Lung cancer after year 1 through year 20; some outcomes are missing.
-# T: Abstinence in months 2-12 precedes the cancer outcome.
-
-
-# 2. DAG, adjustment and analysis plan ----
-
-# X = stop_smoke; Y = lung_ca; M = abstinent; E = asbestos.
-# Other nodes keep their named roles; identify confounders from this DAG.
-# Working DAG: the final exercise considers an omitted common cause.
+# Draw the planned DAG and check adjustment ----
 
 dag <- dagitty('dag {
   stop_smoke [exposure, pos="1,0"]
@@ -163,15 +172,6 @@ dag <- dagitty('dag {
 plot(dag)
 
 adjustmentSets(dag)
-
-# Reassess adjustment for this exposure-outcome question, not dep -> cessation.
-# Asbestos is the grouping variable; a DAG alone does not show moderation.
-
-# Plan: follow the four SEM steps used in Practical 11.
-# Model 1 examines the overall adjusted association within asbestos groups.
-# Model 2 adds abstinence to examine the proposed mediating pathway.
-# Both retain the dependence measurement model and baseline relationships.
-# Analyse participants with complete data for the SEM variables.
 
 
 # ANALYSIS ----
