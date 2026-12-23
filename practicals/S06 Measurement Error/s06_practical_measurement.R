@@ -22,10 +22,10 @@
 # C: Continued smoking at baseline.
 # O: Lung cancer.
 # T: Cancer after year 1 through year 20.
-#
 
 # Working DAG: cessation -> cancer, with baseline common causes.
 
+# Proposed adjustment: age, sex, pack_yr and income_pc.
 
 # ANALYSIS PLAN ----
 
