@@ -8,6 +8,37 @@
 # Evaluation includes diagnostics and sensitivity to reasonable alternatives.
 
 
+# THE PROBLEM ----
+
+# Some cancer outcomes are unavailable, which can affect the cessation–cancer comparison.
+
+
+# QUESTION AND CAUSAL STRUCTURE ----
+
+# 1. State the causal question using PICO-T ----
+# Causal question: Among people aged 30–65 with a smoking history in the teaching clinic
+# cohort, would baseline cessation, compared with continued smoking, reduce lung cancer
+# after year 1 through year 20?
+# Analysis question: What can we conclude about that effect when some cancer
+# outcomes are missing, under the assumptions of each handling method?
+# PICO-T (I/E is the exposure; no cessation programme is assigned).
+# P: People aged 30–65 with a smoking history in the teaching clinic cohort.
+# I/E: Baseline cessation (seven-day abstinence at the baseline visit).
+# C: Continued smoking at baseline.
+# O: Lung cancer.
+# T: Cancer after year 1 through year 20.
+#
+
+# Working DAG: cessation -> cancer; common causes and outcome observation are considered.
+
+
+# ANALYSIS PLAN ----
+
+# Compare complete cases, observation weighting and multiple imputation using the same outcome model.
+# Variables: stop_smoke, lung_ca; age, sex, pack_yr, income_pc, clinic and auxiliary variables.
+# Draw and check the DAG after loading the packages below.
+
+
 # SETUP ----
 
 
@@ -116,35 +147,7 @@ colSums(is.na(dat))
 # obs: 1 = observed; 0 = missing. Missing cancer outcomes are not zero.
 
 
-# CAUSAL THINKING ----
-
-
-# 1. State the causal question using PICO-T ----
-
-# Causal question: Among people aged 30–65 with a smoking history in the teaching clinic
-# cohort, would baseline cessation, compared with continued smoking, reduce lung cancer
-# after year 1 through year 20?
-# Analysis question: What can we conclude about that effect when some cancer
-# outcomes are missing, under the assumptions of each handling method?
-# PICO-T (I/E is the exposure; no cessation programme is assigned).
-# P: People aged 30–65 with a smoking history in the teaching clinic cohort.
-# I/E: Baseline cessation (seven-day abstinence at the baseline visit).
-# C: Continued smoking at baseline.
-# O: Lung cancer.
-# T: Cancer after year 1 through year 20.
-#
-# Missing cancer outcomes can reduce precision and create selection bias.
-# MCAR, MAR and MNAR describe missingness assumptions; data alone cannot prove MAR.
-# Compare complete cases, observation weighting and multiple imputation.
-
-
-# 2. DAG, adjustment and analysis plan ----
-
-# X = stop_smoke; Y = lung_ca; R = obs (outcome observed).
-# C = age, sex, previous pack-years and annual income per person.
-# C is display shorthand; all named variables remain in the models.
-# Use individual nodes to check which members need adjustment.
-# obs = 1 means the outcome is observed. U is an unmeasured health-risk cause.
+# Draw the planned DAG and check adjustment ----
 
 dag <- dagitty('dag {
   stop_smoke [exposure, pos="0,0"]
@@ -165,13 +168,6 @@ dag <- dagitty('dag {
 plot(dag)
 
 adjustmentSets(dag)
-
-# U is unmeasured: this DAG has no sufficient measured adjustment set.
-# The working models adjust for C; they cannot guarantee removal of bias.
-# Weighting/imputation need assumptions about why outcomes are missing.
-# Describe missingness, examine observation probabilities and fit the same
-# adjusted cancer model using complete cases, observation weights and imputation.
-# Inspect imputation diagnostics before comparing ORs and CIs across methods.
 
 
 # ANALYSIS ----
