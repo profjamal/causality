@@ -22,10 +22,10 @@
 # O: Lung cancer.
 # T: Cancer after year 1 through year 20.
 # Modifier: occupational asbestos exposure before baseline.
-#
 
 # Working DAG: cessation -> cancer; asbestos and baseline factors also predict cancer.
 
+# Proposed adjustment: age, sex, pack_yr and income; asbestos defines groups.
 
 # ANALYSIS PLAN ----
 
