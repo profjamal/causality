@@ -8,7 +8,7 @@
 # The Health Status survey records blood pressure and participant characteristics.
 
 
-# QUESTION AND CAUSAL STRUCTURE ----
+# RESEARCH QUESTION ----
 
 # 1. State the question using PECO-T ----
 # Question: Which characteristics are associated with high BP in this sample?
@@ -19,6 +19,7 @@
 # C: The reference category for each characteristic, or a one-year age difference.
 # O: High BP (SBP >= 140 or DBP >= 90 mmHg).
 # T: The survey visit; no follow-up.
+# This is an association question; the causal DAG exercise is optional.
 #
 
 
