@@ -3,6 +3,37 @@
 # Descriptive tables are required; other presentation tables are optional.
 
 
+# THE PROBLEM ----
+
+# The cessation–cancer relationship may differ by previous asbestos exposure.
+
+
+# QUESTION AND CAUSAL STRUCTURE ----
+
+# 1. State the causal question using PICO-T ----
+# Causal question: Among people aged 30–65 with a smoking history in the teaching clinic
+# cohort, would baseline cessation, compared with continued smoking, reduce lung cancer
+# after year 1 through year 20; does the effect differ by prior asbestos exposure on the
+# odds-ratio scale?
+# PICO-T (I/E is the exposure; no cessation programme is assigned).
+# P: People aged 30–65 with a smoking history in the teaching clinic cohort.
+# I/E: Baseline cessation (seven-day abstinence at the baseline visit).
+# C: Continued smoking at baseline.
+# O: Lung cancer.
+# T: Cancer after year 1 through year 20.
+# Modifier: occupational asbestos exposure before baseline.
+#
+
+# Working DAG: cessation -> cancer; asbestos and baseline factors also predict cancer.
+
+
+# ANALYSIS PLAN ----
+
+# Fit a cessation-by-asbestos interaction model and show cessation estimates in each group.
+# Variables: stop_smoke, lung_ca, asbestos; adjust for age, sex, pack_yr and income.
+# Draw and check the DAG after loading the packages below.
+
+
 # SETUP ----
 
 
@@ -80,40 +111,7 @@ var_label(dat) <- list(
 head(dat, 10)
 
 
-# CAUSAL THINKING ----
-
-
-# 1. State the causal question using PICO-T ----
-
-# Causal question: Among people aged 30–65 with a smoking history in the teaching clinic
-# cohort, would baseline cessation, compared with continued smoking, reduce lung cancer
-# after year 1 through year 20; does the effect differ by prior asbestos exposure on the
-# odds-ratio scale?
-# PICO-T (I/E is the exposure; no cessation programme is assigned).
-# P: People aged 30–65 with a smoking history in the teaching clinic cohort.
-# I/E: Baseline cessation (seven-day abstinence at the baseline visit).
-# C: Continued smoking at baseline.
-# O: Lung cancer.
-# T: Cancer after year 1 through year 20.
-# Modifier: occupational asbestos exposure before baseline.
-#
-# Moderation concerns a stronger or weaker effect at different moderator levels.
-# State the scale: this practical compares odds ratios.
-
-# Interactions can involve numerical or categorical variables, or one of each.
-# Here both predictors are categorical; compare cessation ORs within asbestos groups.
-
-
-# 2. DAG, adjustment and analysis plan ----
-
-# Plan: describe the groups, fit the interaction model, then show the
-# cessation OR with each asbestos group as the reference.
-# X = stop_smoke; E = asbestos; Y = lung_ca.
-# C = age, sex, baseline pack-years and annual income per person.
-# C is display shorthand; all named variables remain in the models.
-# Use individual nodes to check which members need adjustment.
-
-# Structure A: ordinary causal DAG - identify adjustment with this diagram.
+# Draw the planned DAG and check adjustment ----
 
 dag <- dagitty('dag {
   stop_smoke [exposure, pos="0,2"]
@@ -131,8 +129,6 @@ plot(dag)
 
 adjustmentSets(dag)
 
-# Adjust for C; include asbestos and its interaction to estimate group effects.
-# Do not adjust for subsequent abstinence or smoking in this total-association model.
 
 # ANALYSIS ----
 
