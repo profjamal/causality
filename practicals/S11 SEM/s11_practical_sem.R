@@ -4,6 +4,32 @@
 # Nicotine dependence is represented by three indicators and related to cessation.
 
 
+# THE PROBLEM ----
+
+# Nicotine dependence is not directly measured; three indicators help represent it.
+
+
+# QUESTION AND CAUSAL STRUCTURE ----
+
+# 1. State the causal question using PICO-T ----
+# Causal question: Would lower longstanding nicotine dependence increase cessation?
+# P: People aged 30–65 with a smoking history in the teaching cohort.
+# I/E: Longstanding nicotine dependence, represented by three baseline indicators.
+# C: Lower versus higher dependence on the model scale.
+# O: Baseline smoking cessation.
+# T: Baseline visit; the indicators describe dependence before baseline cessation.
+# Analysis question: Is higher dependence associated with less cessation?
+
+# Working DAG: dependence -> cessation; income is a common cause.
+
+
+# ANALYSIS PLAN ----
+
+# Specify, fit, draw and interpret a latent-dependence SEM for cessation.
+# Variables: cigs_day, urge and withdraw measure dep; stop_smoke, income and age are model variables.
+# Draw and check the DAG after loading the packages below.
+
+
 # SETUP ----
 
 
@@ -95,25 +121,7 @@ sum(!complete.cases(dat))
 # Cancer is not in this model: its missing values do not require exclusions here.
 
 
-# CAUSAL THINKING ----
-
-
-# 1. State the causal question using PICO-T ----
-
-# Causal question: Would lower longstanding nicotine dependence increase cessation?
-# P: People aged 30–65 with a smoking history in the teaching cohort.
-# I/E: Longstanding nicotine dependence, represented by three baseline indicators.
-# C: Lower versus higher dependence on the model scale.
-# O: Baseline smoking cessation.
-# T: Baseline visit; the indicators describe dependence before baseline cessation.
-# Analysis question: Is higher dependence associated with less cessation?
-
-
-# 2. DAG, adjustment and analysis plan ----
-
-# DAG: plan causal structure and adjustment. SEM: estimate the specified parameters.
-# X = dep (latent exposure); Y = stop_smoke; C = income_1k.
-# Age is an additional outcome predictor; keep its distinct role.
+# Draw the planned DAG and check adjustment ----
 
 dag <- dagitty('dag {
   dep [exposure, latent, pos="0,1"]
@@ -138,9 +146,6 @@ dag <- dagitty('dag {
 plot(dag)
 
 adjustmentSets(dag)
-
-# Minimal set: income_1k. Age is an additional outcome predictor.
-# Leave pack_yr out of the cessation equation.
 
 
 # ANALYSIS ----
