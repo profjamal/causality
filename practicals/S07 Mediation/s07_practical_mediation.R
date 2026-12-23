@@ -22,11 +22,11 @@
 # O: Lung cancer.
 # T: Cancer after year 1 through year 20.
 # Mediator: sustained abstinence during months 2–12; month 1 is a grace period.
-#
 
 # Working DAG: cessation -> abstinence -> cancer, and cessation -> cancer.
 # Baseline common causes relate to these variables.
 
+# Proposed adjustment: age, pack_yr, income_pc and asbestos.
 
 # ANALYSIS PLAN ----
 
