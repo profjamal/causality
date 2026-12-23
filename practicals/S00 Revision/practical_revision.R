@@ -20,8 +20,6 @@
 # O: High BP (SBP >= 140 or DBP >= 90 mmHg).
 # T: The survey visit; no follow-up.
 #
-# Describe the Health Status sample, then compare characteristics by BP status.
-# Use mean (SD) for roughly symmetric continuous data and n (%) for categories.
 
 
 
