@@ -24,6 +24,7 @@
 # Working DAG: cessation -> abstinence -> cancer, and cessation -> cancer.
 # Asbestos defines the comparison groups; baseline factors have their stated roles.
 
+# Proposed adjustment: age, pack_yr and income; sex is an additional predictor.
 
 # ANALYSIS PLAN ----
 
