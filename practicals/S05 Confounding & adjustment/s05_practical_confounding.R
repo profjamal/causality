@@ -3,6 +3,34 @@
 # Descriptive tables are required; other presentation tables are optional.
 
 
+# THE PROBLEM ----
+
+# The cohort records baseline smoking status and later lung cancer.
+
+
+# QUESTION AND CAUSAL STRUCTURE ----
+
+# 1. State the causal question using PICO-T ----
+# Among people aged 30-65 with a smoking history, would baseline cessation,
+# compared with continued smoking, reduce lung cancer after year 1 through year 20?
+# P: People aged 30-65 with a smoking history in the cohort.
+# I/E: Baseline cessation (seven-day abstinence at the baseline visit).
+# C: Continued smoking at baseline.
+# O: Lung cancer.
+# T: After year 1 through year 20.
+# Cessation is an observed exposure, not a randomly assigned programme.
+
+# Working DAG: age, sex, pack_yr and income_pc -> cessation and cancer.
+# Cessation -> cancer.
+
+
+# ANALYSIS PLAN ----
+
+# Fit crude and baseline-adjusted logistic models on the same participants.
+# Variables: stop_smoke and lung_ca; adjust for age, sex, pack_yr and income_pc.
+# Draw and check the DAG after loading the packages below.
+
+
 # SETUP ----
 
 
@@ -78,38 +106,7 @@ head(dat, 10)
 nrow(dat)
 
 
-# CAUSAL THINKING ----
-
-
-# 1. State the causal question using PICO-T ----
-
-# Among people aged 30-65 with a smoking history, would baseline cessation,
-# compared with continued smoking, reduce lung cancer after year 1 through year 20?
-# P: People aged 30-65 with a smoking history in the cohort.
-# I/E: Baseline cessation (seven-day abstinence at the baseline visit).
-# C: Continued smoking at baseline.
-# O: Lung cancer.
-# T: After year 1 through year 20.
-# Cessation is an observed exposure, not a randomly assigned programme.
-
-
-# 2. DAG, adjustment and analysis plan ----
-
-# X = stop_smoke; Y = lung_ca; C = age, sex, pack_yr and income_pc.
-
-# Path of interest: stop_smoke -> lung_ca
-# Backdoor paths: stop_smoke <- age -> lung_ca
-#                 stop_smoke <- sex -> lung_ca
-#                 stop_smoke <- pack_yr -> lung_ca
-#                 stop_smoke <- income_pc -> lung_ca
-# Adjust for the four baseline factors to block these proposed paths.
-# This is a working causal structure, not proof that all causes are measured.
-
-# Plan: describe the cohort, fit a crude model, then fit an adjusted model
-# using the same participants. Present ORs and CIs, and answer the question.
-
-
-# Draw the DAG and confirm adjustment ----
+# Draw the planned DAG and check adjustment ----
 
 dag <- dagitty('dag {
   stop_smoke [exposure, pos="-3,0"]
@@ -132,9 +129,6 @@ dag <- dagitty('dag {
 plot(dag)
 
 adjustmentSets(dag)
-
-# Under this DAG, the set is age, sex, pack_yr and income_pc.
-# Omitting one leaves its backdoor path open in this specified structure.
 
 
 # ANALYSIS ----
