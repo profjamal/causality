@@ -3,6 +3,34 @@
 # Descriptive tables are required; other presentation tables are optional.
 
 
+# THE PROBLEM ----
+
+# The Health Status survey records blood pressure and participant characteristics.
+
+
+# QUESTION AND CAUSAL STRUCTURE ----
+
+# 1. State the question using PECO-T ----
+# Question: Which characteristics are associated with high BP in this sample?
+# Compare age, sex, exercise, smoking and BMI status by BP status.
+# PECO-T describes this cross-sectional association question.
+# P: Health Status survey participants.
+# E: Age, sex, exercise, smoking and BMI status.
+# C: The reference category for each characteristic, or a one-year age difference.
+# O: High BP (SBP >= 140 or DBP >= 90 mmHg).
+# T: The survey visit; no follow-up.
+#
+# Describe the Health Status sample, then compare characteristics by BP status.
+# Use mean (SD) for roughly symmetric continuous data and n (%) for categories.
+
+
+
+# ANALYSIS PLAN ----
+
+# Describe the sample, then compare characteristics by blood-pressure status.
+# Variables: age, sex, exercise, smoking, BMI and blood pressure.
+
+
 # SETUP ----
 
 
@@ -79,30 +107,6 @@ var_label(dat) <- list(
 # BP status is a screening category.
 
 head(dat, 10)
-
-
-# CAUSAL THINKING ----
-
-
-# 1. State the question using PECO-T ----
-
-# Question: Which characteristics are associated with high BP in this sample?
-# Compare age, sex, exercise, smoking and BMI status by BP status.
-# PECO-T describes this cross-sectional association question.
-# P: Health Status survey participants.
-# E: Age, sex, exercise, smoking and BMI status.
-# C: The reference category for each characteristic, or a one-year age difference.
-# O: High BP (SBP >= 140 or DBP >= 90 mmHg).
-# T: The survey visit; no follow-up.
-#
-# Describe the Health Status sample, then compare characteristics by BP status.
-# Use mean (SD) for roughly symmetric continuous data and n (%) for categories.
-
-
-# 2. Plan the analysis ----
-
-# Describe the sample, then compare each characteristic by BP status.
-# The main question concerns associations; a causal DAG exercise is optional below.
 
 
 # ANALYSIS ----
