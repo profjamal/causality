@@ -3,6 +3,37 @@
 # Descriptive tables are required; other presentation tables are optional.
 
 
+# THE PROBLEM ----
+
+# Smoking status can be recorded inaccurately, affecting the estimated relationship with cancer.
+
+
+# QUESTION AND CAUSAL STRUCTURE ----
+
+# 1. State the causal question using PICO-T ----
+# Causal question: Among people aged 30–65 with a smoking history in the teaching clinic
+# cohort, would baseline cessation, compared with continued smoking, reduce lung cancer
+# after year 1 through year 20?
+# Analysis question: How does inaccurate recording of cessation change
+# our estimate of that relationship?
+# PICO-T (I/E is the exposure; no cessation programme is assigned).
+# P: People aged 30–65 with a smoking history in the teaching clinic cohort.
+# I/E: Baseline cessation (seven-day abstinence at the baseline visit).
+# C: Continued smoking at baseline.
+# O: Lung cancer.
+# T: Cancer after year 1 through year 20.
+#
+
+# Working DAG: cessation -> cancer, with baseline common causes.
+
+
+# ANALYSIS PLAN ----
+
+# Compare the original and imperfect exposure measures, then fit comparable adjusted models.
+# Variables: stop_smoke and lung_ca; age, sex, pack_yr, income_pc and clinic; create a recorded exposure.
+# Draw and check the DAG after loading the packages below.
+
+
 # SETUP ----
 
 
@@ -83,36 +114,7 @@ var_label(dat) <- list(
 head(dat, 10)
 
 
-# CAUSAL THINKING ----
-
-
-# 1. State the causal question using PICO-T ----
-
-# Causal question: Among people aged 30–65 with a smoking history in the teaching clinic
-# cohort, would baseline cessation, compared with continued smoking, reduce lung cancer
-# after year 1 through year 20?
-# Analysis question: How does inaccurate recording of cessation change
-# our estimate of that relationship?
-# PICO-T (I/E is the exposure; no cessation programme is assigned).
-# P: People aged 30–65 with a smoking history in the teaching clinic cohort.
-# I/E: Baseline cessation (seven-day abstinence at the baseline visit).
-# C: Continued smoking at baseline.
-# O: Lung cancer.
-# T: Cancer after year 1 through year 20.
-#
-# Examine how inaccurate cessation recording changes the estimated association.
-# Sensitivity and specificity describe accuracy; narrow CIs do not remove bias.
-
-
-# 2. DAG, adjustment and analysis plan ----
-
-# Create a recorded measure using stated accuracy assumptions, check it,
-# then compare equally adjusted models using original and recorded exposure.
-# Identify the measurement structure
-# How does inaccurate recording of cessation change its association with cancer?
-# X = stop_smoke; X* = smoke_rec (recorded exposure); Y = lung_ca.
-# C groups the same baseline factors used in Session 5.
-# smoke_rec is a MEASUREMENT of stop_smoke, not a mediator.
+# Draw the planned DAG and check adjustment ----
 
 dag <- dagitty('dag {
   stop_smoke [exposure, pos="0,0"]
@@ -128,10 +130,6 @@ dag <- dagitty('dag {
 plot(dag)
 
 adjustmentSets(dag)
-
-# C is the proposed baseline adjustment set: age, sex, pack-years and income.
-# In the core simulation, recording accuracy does not depend on lung_ca.
-# The recorded label does not cause cancer; the original exposure may affect it.
 
 
 # ANALYSIS ----
