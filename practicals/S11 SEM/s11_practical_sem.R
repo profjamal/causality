@@ -22,6 +22,7 @@
 
 # Working DAG: dependence -> cessation; income is a common cause.
 
+# Proposed minimal adjustment: income; age also predicts cessation.
 
 # ANALYSIS PLAN ----
 
