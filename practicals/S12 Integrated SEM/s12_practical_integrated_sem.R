@@ -23,7 +23,8 @@
 # Working DAG: cessation -> abstinence -> cancer, and cessation -> cancer.
 # Asbestos defines the comparison groups; baseline factors have their stated roles.
 
-# Proposed baseline adjustment: age, sex, pack-years, income and dependence.
+# Adjustment plan: age, sex, pack-years, income and dependence.
+# The DAG treats dependence as one variable; SEM uses its three indicators.
 # Cigarettes/day measures current intensity; pack-years measures cumulative exposure.
 
 # Main question: cessation -> lung cancer.
@@ -167,16 +168,12 @@ dag <- dagitty('dag {
   stop_smoke [exposure, pos="1,0"]
   lung_ca [outcome, pos="7,0"]
   abstinent [pos="4,3"]
-  dep [latent, pos="-1,3"]
-  cigs_day [pos="-3,6"]
-  urge [pos="0,6"]
-  withdraw [pos="3,6"]
+  dep [pos="-1,3"]
   age [pos="-4,-3"]
   pack_yr [pos="-1,-3"]
   male [pos="2,-5"]
   asbestos [pos="5,-3"]
   income_1k [pos="-4,2"]
-  dep -> cigs_day; dep -> urge; dep -> withdraw
   age -> pack_yr; age -> dep; male -> dep
   income_1k -> dep; pack_yr -> dep
   dep -> stop_smoke; dep -> abstinent; dep -> lung_ca
@@ -194,9 +191,9 @@ plot(dag)
 
 adjustmentSets(dag)
 
-# Cessation is the exposure; dependence is a latent baseline predictor.
-# The DAG has no sufficient observed adjustment set.
-# The SEM uses its three indicators to model dependence.
+# The DAG treats dependence as one baseline variable to identify the adjustment plan.
+# Adjust for age, sex, pack-years, income and dependence.
+# Dependence is not directly measured: the SEM represents it using three indicators.
 
 
 # ANALYSIS ----
