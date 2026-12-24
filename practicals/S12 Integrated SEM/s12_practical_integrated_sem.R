@@ -27,11 +27,11 @@
 # Proposed baseline adjustment: age, sex, pack-years, income and dependence.
 # Cigarettes/day measures current intensity; pack-years measures cumulative exposure.
 
-# Pathway 1: cessation -> cancer (main relationship).
-# Pathway 2: cessation -> abstinence -> cancer (proposed mediator).
-# Pathway 3: asbestos modifies the cessation-cancer path (groups).
-# Pathway 4: dependence =~ cigarettes/day + urgency + withdrawal (measurement).
-# Pathway 5: baseline covariates and dependence predict cessation, abstinence and cancer.
+# Main question: cessation -> lung cancer.
+# Confounding: age, sex, pack-years, income and latent dependence are baseline common causes.
+# Mediation: cessation -> sustained abstinence -> lung cancer.
+# Moderation: compare the cessation-cancer path between asbestos groups.
+# Dependence is measured by cigarettes/day, urgency and withdrawal.
 
 # ANALYSIS PLAN ----
 
