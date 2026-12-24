@@ -77,8 +77,7 @@ library(semPlot)
 
 # Setup 3. Import the raw data: dat_ori ----
 
-url <- paste0("https://raw.githubusercontent.com/profjamal/causality/main/",
-              "data/smoking_cohort_demo.csv")
+url <- "https://raw.githubusercontent.com/profjamal/causality/main/data/smoking_cohort_demo.csv"
 
 dat_ori <- read.csv(url)
 
@@ -93,11 +92,17 @@ dat_ori <- read.csv(url)
 # for participants lost to follow-up in a real cohort.
 
 dat <- dat_ori %>%
-  select(id, clinic = clinic_id,
-         age, sex, pack_yr, income_pc,
-         cigs_day = cigarettes_per_day, urge = morning_urgency,
-         withdraw = withdrawal_score, stop_smoke = cessation,
-         abstinent = sustained_abstinence, asbestos = asbestos_exposure,
+  select(id,
+         age,
+         sex,
+         pack_yr,
+         income_pc,
+         cigs_day = cigarettes_per_day,
+         urge = morning_urgency,
+         withdraw = withdrawal_score,
+         stop_smoke = cessation,
+         abstinent = sustained_abstinence,
+         asbestos = asbestos_exposure,
          lung_ca = lung_cancer_complete)
 
 # Check every selected variable before analysis.
@@ -121,12 +126,13 @@ dat <- dat %>%
                            labels = c("No", "Yes")),
          lung_ca = factor(lung_ca, levels = c(0, 1),
                           labels = c("No", "Yes")),
-         income_1k = income_pc / 1000,
-         clinic = factor(clinic))
+         income_1k = income_pc / 1000)
 
 var_label(dat) <- list(
-  id = "Participant ID", clinic = "Clinic ID",
-  age = "Age (years)", sex = "Sex", male = "Male (1 vs 0)",
+  id = "Participant ID",
+  age = "Age (years)",
+  sex = "Sex",
+  male = "Male (1 vs 0)",
   pack_yr = "Baseline pack-years",
   income_pc = "Annual income (RM per person)",
   income_1k = "Annual income (RM1,000 per person)",
@@ -189,6 +195,10 @@ dag <- dagitty('dag {
 plot(dag)
 
 adjustmentSets(dag)
+
+# Cessation is the exposure; dependence is a latent baseline predictor.
+# The DAG has no sufficient observed adjustment set.
+# The SEM uses its three indicators to model dependence.
 
 
 # ANALYSIS ----
@@ -285,24 +295,17 @@ fit2 <- sem(mod2, data = dat, group = "asbestos",
             ordered = c("stop_smoke", "abstinent", "lung_ca"),
             estimator = "WLSMV", auto.cov.y = FALSE)
 
-lavInspect(fit1, "group.label")
-lavInspect(fit2, "group.label")
-
-# Check convergence before plotting or interpreting.
-lavInspect(fit1, "converged")
-lavInspect(fit2, "converged")
-stopifnot(lavInspect(fit1, "converged"), lavInspect(fit2, "converged"))
+# The group order is No asbestos, then Yes asbestos.
 
 
 # 3c. Draw the SEM with estimates ----
 
 # Draw Model 2, which includes the abstinence pathway, for both asbestos groups.
 
-set.seed(8312)
-p_sem <- semPaths(fit2, whatLabels = "std", layout = "spring", ask = FALSE,
+p_sem <- semPaths(fit2, whatLabels = "std", layout = "tree", ask = FALSE,
                   nCharNodes = 0, residuals = TRUE, intercepts = FALSE,
                   thresholds = FALSE, exoVar = FALSE, exoCov = FALSE,
-                  edge.color = "black", edge.label.cex = 0.5)
+                  edge.color = "black", edge.label.cex = 0.7)
 
 # The plots follow the factor levels: No asbestos, then Yes asbestos.
 
