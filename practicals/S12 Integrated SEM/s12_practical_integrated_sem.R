@@ -1,5 +1,5 @@
 # STAT 8311 | Practical 12: Integrated SEM
-# Main analysis: check missing data; specify, fit, draw and summarise the SEM.
+# Main analysis: check data completeness; specify, fit, draw and summarise the SEM.
 # Then compare asbestos groups and interpret the proposed abstinence pathway.
 # Descriptive tables are required; other presentation tables are optional.
 # Baseline cessation, sustained abstinence and later lung cancer.
@@ -18,7 +18,7 @@
 # P: Cohort members aged 30-65 with a smoking history.
 # I/E: Baseline cessation (seven-day abstinence).
 # C: Continued smoking at baseline.
-# O: Lung cancer after year 1 through year 20; some outcomes are missing.
+# O: Complete simulated lung cancer outcome after year 1 through year 20.
 # T: Abstinence in months 2-12 precedes the cancer outcome.
 
 # Working DAG: cessation -> abstinence -> cancer, and cessation -> cancer.
@@ -28,7 +28,9 @@
 
 # ANALYSIS PLAN ----
 
-# Fit a model without abstinence and a model with abstinence; compare asbestos groups.
+# Model 1: overall adjusted cessation-cancer association and moderation by asbestos.
+# Model 2: proposed mediation pathway through sustained abstinence in each group.
+# Both SEMs use the same complete simulated cohort and measurement model.
 # Variables: stop_smoke, lung_ca, abstinent, asbestos, age, sex, pack_yr, income and three dependence indicators.
 # Draw and check the DAG after loading the packages below.
 
@@ -77,7 +79,10 @@ dat_ori <- read.csv(url)
 
 # Setup 4. Select and rename variables: dat ----
 
-# Use the observed cancer outcome; keep its missing values.
+# Use the complete simulated outcome for this SEM teaching exercise.
+# The observed outcome (lung_cancer) contains missing values and is reserved
+# for the missing-data practical. A complete outcome would not be available
+# for participants lost to follow-up in a real cohort.
 
 dat <- dat_ori %>%
   select(id, clinic = clinic_id,
@@ -85,7 +90,7 @@ dat <- dat_ori %>%
          cigs_day = cigarettes_per_day, urge = morning_urgency,
          withdraw = withdrawal_score, stop_smoke = cessation,
          abstinent = sustained_abstinence, asbestos = asbestos_exposure,
-         lung_ca = lung_cancer)
+         lung_ca = lung_cancer_complete)
 
 # Check every selected variable before analysis.
 
@@ -138,8 +143,8 @@ table(dat$lung_ca, useNA = "ifany")
 
 sum(!complete.cases(dat))
 
-# Missing outcomes remain NA; they are not No cancer.
-# Here only lung_ca is incomplete. Review the pattern before choosing a method.
+# All selected variables should be complete in this teaching dataset.
+# The expected cohort size is 3,000, with 405 lung cancer cases.
 
 
 # Draw the planned DAG and check adjustment ----
@@ -208,22 +213,18 @@ tab_ca <- dat %>%
 tab_ca
 
 
-# 2. Prepare complete cases for the SEM ----
+# 2. Confirm the analysis sample ----
 
-# Keep participants with complete data for the variables used in either model.
-# This is a complete-case analysis. dat_ori retains the original data.
+# Both models use all participants in the complete simulated cohort.
+# Stop if any selected variable is unexpectedly missing after recoding.
 
-n_before <- nrow(dat)
-
-dat <- dat %>%
-  filter(if_all(c(age, male, pack_yr, income_1k, cigs_day, urge, withdraw,
-                  stop_smoke, abstinent, asbestos, lung_ca), ~ !is.na(.x)))
+stopifnot(all(complete.cases(dat)))
 
 nrow(dat)
 
-n_before - nrow(dat)
+table(dat$lung_ca)
 
-# Compare the counts above and consider how missing outcomes may affect results.
+table(dat$asbestos)
 
 
 # 3. Fit and interpret the SEMs ----
@@ -231,7 +232,7 @@ n_before - nrow(dat)
 
 # 3a. Specify the models ----
 
-# Model 1: cessation-cancer association without the mediator.
+# Model 1: overall adjusted association and moderation (without the mediator).
 
 mod0 <- '
   dep =~ cigs_day + urge + withdraw
@@ -241,7 +242,7 @@ mod0 <- '
   lung_ca ~ c(c0, c1)*stop_smoke + age + male + pack_yr + income_1k
 '
 
-# Model 2: add the proposed abstinence pathway.
+# Model 2: proposed mediation pathway (with sustained abstinence).
 
 mod1 <- '
   dep =~ cigs_day + urge + withdraw
@@ -319,6 +320,8 @@ test_mod
 # In Model 2, does cessation predict more abstinence, and does abstinence predict
 # lower cancer propensity? Interpret both paths and CIs within each asbestos group.
 # The remaining cessation-cancer path accounts for abstinence.
+# Two SEMs answer different questions; binary outcomes do not themselves
+# require two models. Ordered variables are modelled on a probit scale.
 # These probit paths examine the proposed mechanism; they do not give the
 # risk-difference ACME or proportion mediated. Do not subtract the two models'
 # cessation coefficients or treat a product of probit paths as a risk difference.
@@ -329,8 +332,8 @@ test_mod
 
 # 1. Report the methods and results ----
 
-# Missing data: Report missing counts/percentages and affected participants.
-# Methods: Describe the complete-case analysis, the DAG, indicators, adjustment,
+# Sample: Report the complete simulated outcome and number analysed.
+# Methods: Describe the DAG, indicators, adjustment,
 # WLSMV, asbestos groups, equal loadings and the Wald test.
 # Results: Report fit, group-specific cessation-cancer estimates, the path-
 # difference test, and the two linked abstinence paths with their CIs.
@@ -342,7 +345,8 @@ test_mod
 # There was __ evidence of differing paths on the model's probit scale.
 # The abstinence paths were __ with the proposed mediating mechanism.
 # These models do not establish a causal risk reduction or a proportion mediated.
-# Complete-case selection may affect the findings.
+# Complete simulated outcomes remove missing-outcome selection in this exercise,
+# but do not remove confounding or establish causality.
 
 
 # 3. Save tables and figures ----
@@ -421,7 +425,7 @@ tab_sem <- flextable(res) %>%
                     Asbestos = "Asbestos: estimate (95% CI)") %>%
   autofit() %>%
   add_footer_lines(c(
-    sprintf("Complete cases: %d; excluded: %d.", nrow(dat), n_before - nrow(dat)),
+    sprintf("Complete simulated cohort: %d participants.", nrow(dat)),
     sprintf("Wald test of Model 1 group difference: chi-square(%d) = %.2f, %s.",
             test_mod$df, test_mod$stat, style_pvalue(test_mod$p.value, prepend_p = TRUE)),
     sprintf("Model 1 fit: CFI %.3f; TLI %.3f; RMSEA %.3f; SRMR %.3f.",
@@ -444,7 +448,17 @@ save_as_docx(tab_sem, path = "output/tables/s12_sem_results.docx")
 # Extend the DAG to include an unmeasured common cause U of cessation and cancer.
 # Mark U latent and run adjustmentSets() again. What changes?
 # Review every raw column: explain its role or why it stays outside the SEM.
-# Explain whether observed outcomes and the three dependence indicators solve
+# Explain whether complete outcomes and the three dependence indicators solve
 # the problem of U. How could missing-outcome selection change the conclusion?
 # Revise the conclusion to state what is still uncertain.
 # Do not add unmeasured_health_risk as an observed predictor to solve the exercise.
+
+# OPTIONAL: compare observed versus complete cancer outcomes ----
+
+# These counts demonstrate loss to follow-up in the observed outcome.
+# Do not replace missing observed outcomes with No cancer.
+
+table(dat_ori$lung_cancer, useNA = "ifany")
+table(dat_ori$lung_cancer_complete, useNA = "ifany")
+
+# Revisit Practicals 9-10 for the analysis of missing observed outcomes.
