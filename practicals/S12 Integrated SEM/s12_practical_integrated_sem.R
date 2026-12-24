@@ -1,6 +1,5 @@
 # STAT 8311 | Practical 12: Integrated SEM
-# Main analysis: check data completeness; specify, fit, draw and summarise the SEM.
-# Then compare asbestos groups and interpret the proposed abstinence pathway.
+# Main analysis: specify, fit, draw and interpret one SEM in two asbestos groups.
 # Descriptive tables are required; other presentation tables are optional.
 # Baseline cessation, sustained abstinence and later lung cancer.
 
@@ -35,10 +34,9 @@
 
 # ANALYSIS PLAN ----
 
-# Model 1: overall adjusted cessation-cancer association and moderation by asbestos.
-# Model 2: proposed mediation pathway through sustained abstinence in each group.
-# Both SEMs use the same complete simulated cohort and measurement model.
-# First understand the models and group-specific paths; label coefficients only for the Wald test.
+# One SEM: cessation, sustained abstinence and lung cancer, with baseline predictors.
+# Fit the same structure in both asbestos groups and compare the paths.
+# The cessation-cancer path accounts for abstinence; it is not the overall effect.
 # Variables: stop_smoke, lung_ca, abstinent, asbestos, age, sex, pack_yr, income and three dependence indicators.
 # Draw and check the DAG after loading the packages below.
 
@@ -236,7 +234,7 @@ tab_ca
 
 # 2. Confirm the analysis sample ----
 
-# Both models use all participants in the complete simulated cohort.
+# The model uses all participants in the complete simulated cohort.
 # Stop if any selected variable is unexpectedly missing after recoding.
 
 stopifnot(all(complete.cases(dat)))
@@ -248,24 +246,15 @@ table(dat$lung_ca)
 table(dat$asbestos)
 
 
-# 3. Fit and interpret the SEMs ----
+# 3. Fit and interpret the SEM ----
 
 
-# 3a. Specify the models ----
+# 3a. Specify the model ----
 
-# Model 1: overall adjusted cessation-cancer association (without abstinence).
-# Model 2: add sustained abstinence to examine the proposed mediation pathway.
-# The symbols =~ and ~ mean measurement and regression, respectively.
-# Neither model needs coefficient labels at this stage.
+# One specification for both asbestos groups.
+# =~ defines the measurement model; ~ defines a regression.
 
-mod1 <- '
-  dep =~ cigs_day + urge + withdraw
-  dep ~ age + male + pack_yr + income_1k
-  stop_smoke ~ dep + age + male + pack_yr + income_1k
-  lung_ca ~ stop_smoke + dep + age + male + pack_yr + income_1k
-'
-
-mod2 <- '
+mod <- '
   dep =~ cigs_day + urge + withdraw
   dep ~ age + male + pack_yr + income_1k
   stop_smoke ~ dep + age + male + pack_yr + income_1k
@@ -273,104 +262,98 @@ mod2 <- '
   lung_ca ~ stop_smoke + abstinent + dep + age + male + pack_yr + income_1k
 '
 
-# The dep regression accommodates baseline associations with the latent
-# construct in the conditional WLSMV model; it does not establish causal
-# directions between baseline variables. Pack-years is a baseline covariate,
-# not an endogenous outcome or an indicator of dependence.
+# 3b. Fit the model ----
 
+# Fit the same SEM in the No and Yes asbestos groups.
 
-# 3b. Fit the models ----
-
-# Two model specifications, each fitted across the same two asbestos groups.
-# group.label sets the group order explicitly. Equal loadings retain a common
-# measurement metric; structural paths are estimated separately by group.
-
-fit1 <- sem(mod1, data = dat, group = "asbestos",
-            group.label = c("No", "Yes"), group.equal = "loadings",
-            ordered = c("stop_smoke", "lung_ca"), estimator = "WLSMV",
-            auto.cov.y = FALSE)
-
-fit2 <- sem(mod2, data = dat, group = "asbestos",
-            group.label = c("No", "Yes"), group.equal = "loadings",
-            ordered = c("stop_smoke", "abstinent", "lung_ca"),
-            estimator = "WLSMV", auto.cov.y = FALSE)
-
-# The group order is No asbestos, then Yes asbestos.
-
+fit <- sem(mod, data = dat, group = "asbestos",
+           group.label = c("No", "Yes"), group.equal = "loadings",
+           ordered = c("stop_smoke", "abstinent", "lung_ca"),
+           estimator = "WLSMV", auto.cov.y = FALSE)
 
 # 3c. Draw the SEM with estimates ----
 
-# Draw Model 2, which includes the abstinence pathway, for both asbestos groups.
+# Draw the same SEM separately for the two groups.
 
-p_sem <- semPaths(fit2, whatLabels = "std", layout = "tree", ask = FALSE,
+p_sem <- semPaths(fit, whatLabels = "std", layout = "tree", ask = FALSE,
                   nCharNodes = 0, residuals = TRUE, intercepts = FALSE,
                   thresholds = FALSE, exoVar = FALSE, exoCov = FALSE,
                   edge.color = "black", edge.label.cex = 0.7)
-
-# The plots follow the factor levels: No asbestos, then Yes asbestos.
 
 p_no <- p_sem[[1]]
 
 p_yes <- p_sem[[2]]
 
+# 3d. Read and interpret the summary ----
 
-# 3d. Read and interpret the results ----
+# Check convergence, fit, loadings and group-specific paths.
 
-# Read each summary once: convergence, N, scaled fit, loadings and paths.
-
-sum1 <- summary(fit1, standardized = TRUE, ci = TRUE, fit.measures = TRUE)
-
-sum1
-
-sum2 <- summary(fit2, standardized = TRUE, ci = TRUE, fit.measures = TRUE)
-
-sum2
-
-# Model 1: read cessation -> cancer without conditioning on abstinence.
-# Model 2: read cessation -> abstinence, abstinence -> cancer, and the remaining
-# cessation -> cancer path. Report each estimate with its 95% CI.
-# Ordered outcomes use a probit scale; the diagram shows standardised estimates.
-
+summary(fit, standardized = TRUE, ci = TRUE, fit.measures = TRUE)
 
 # 4. Compare the asbestos groups ----
 
-# First display the two group-specific estimates from Model 1.
-# Compare the same unstandardised path, not two separate p-values.
+# Compare the cessation-cancer path between groups.
+# parTable() finds the two paths; lavTestWald() compares them directly.
 
-parameterEstimates(fit1, ci = TRUE) %>%
-  filter(lhs == "lung_ca", op == "~", rhs == "stop_smoke") %>%
-  select(group, est, se, ci.lower, ci.upper, pvalue)
+paths <- subset(parTable(fit),
+                lhs == "lung_ca" & op == "~" & rhs == "stop_smoke")$plabel
 
-# Only now introduce labels for the formal Wald comparison.
-# c(overall_no, overall_yes) names the same path in the two groups.
-# This relabels and refits Model 1 without changing its structure.
-
-mod1_wald <- sub("lung_ca ~ stop_smoke",
-                 "lung_ca ~ c(overall_no, overall_yes)*stop_smoke",
-                 mod1, fixed = TRUE)
-
-fit1_wald <- update(fit1, model = mod1_wald)
-
-test_mod <- lavTestWald(fit1_wald,
-                       constraints = "overall_no == overall_yes")
+test_mod <- lavTestWald(fit, paste(paths[1], "==", paths[2]))
 
 test_mod
 
-# Small p: evidence of different cessation-cancer paths on the model's
-# probit scale; otherwise the evidence of a difference is inconclusive.
-# These are two main models; fit1_wald is only Model 1 with path labels.
+# This comparison is on the probit scale, accounting for abstinence.
 
+# 5. Present the results ----
 
-# 5. Interpret the mediator pathway ----
+# Arrange the abstinence and cancer equations in one reporting table.
 
-# In Model 2, does cessation predict more abstinence, and does abstinence predict
-# lower cancer propensity? Interpret both paths and CIs within each asbestos group.
-# The remaining cessation-cancer path accounts for abstinence.
-# Two SEMs answer different questions; binary outcomes do not themselves
-# require two models. Ordered variables are modelled on a probit scale.
-# These probit paths examine the proposed mechanism; they do not give the
-# risk-difference ACME or proportion mediated. Do not subtract the two models'
-# cessation coefficients or treat a product of probit paths as a risk difference.
+res <- parameterEstimates(fit, ci = TRUE) %>%
+  filter(op == "~", lhs %in% c("abstinent", "lung_ca")) %>%
+  mutate(Equation = if_else(lhs == "abstinent", "Sustained abstinence", "Lung cancer"),
+         Predictor = recode(rhs,
+           stop_smoke = "Cessation (stopped vs continued)",
+           abstinent = "Sustained abstinence (yes vs no)",
+           dep = "Nicotine dependence (latent)",
+           age = "Age (per year)", male = "Sex (male vs female)",
+           pack_yr = "Pack-years (per unit)",
+           income_1k = "Annual income (per RM1,000)"),
+         Asbestos = c("No asbestos", "Asbestos")[group],
+         Estimate = sprintf("%.3f (%.3f to %.3f)", est, ci.lower, ci.upper)) %>%
+  select(Equation, Predictor, Asbestos, Estimate) %>%
+  pivot_wider(names_from = Asbestos, values_from = Estimate)
+
+counts <- table(dat$asbestos, dat$lung_ca)
+
+fit_measures <- fitMeasures(fit, c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr"))
+
+tab_sem <- flextable(res) %>%
+  set_caption("Adjusted SEM paths by asbestos exposure") %>%
+  set_header_labels(Equation = "Outcome", Predictor = "Predictor",
+                    `No asbestos` = "No asbestos: estimate (95% CI)",
+                    Asbestos = "Asbestos: estimate (95% CI)") %>%
+  merge_v(j = "Equation") %>%
+  valign(j = "Equation", valign = "top") %>%
+  autofit() %>%
+  add_footer_lines(c(
+    sprintf("No asbestos: %d participants, %d cases; asbestos: %d participants, %d cases.",
+            sum(counts[1, ]), counts[1, "Yes"], sum(counts[2, ]), counts[2, "Yes"]),
+    sprintf("Cessation-cancer path difference: Wald chi-square(%d) = %.2f, %s.",
+            test_mod$df, test_mod$stat, style_pvalue(test_mod$p.value, prepend_p = TRUE)),
+    sprintf("Scaled CFI %.3f; scaled TLI %.3f; scaled RMSEA %.3f; SRMR %.3f.",
+            fit_measures[1], fit_measures[2], fit_measures[3], fit_measures[4]),
+    "Unstandardised probit coefficients and 95% CIs; both equations include the listed baseline predictors and latent dependence.",
+    "The cessation-cancer path accounts for abstinence; it is not an overall effect. The two abstinence paths do not quantify a risk-scale indirect effect."
+  ))
+
+tab_sem
+
+# Interpret the results ----
+
+# Read cessation -> abstinence, abstinence -> cancer and cessation -> cancer
+# in each group. Then read the Wald test for the cessation-cancer path.
+# The cancer path includes abstinence and is not the overall cessation effect.
+# The pathway estimates do not give a risk-difference indirect effect.
 
 
 # REPORTING ----
@@ -378,21 +361,19 @@ test_mod
 
 # 1. Report the methods and results ----
 
-# Sample: Report the complete simulated outcome and number analysed.
-# Methods: Describe the DAG, indicators, adjustment,
+# Methods: Describe the complete simulated outcome, indicators, adjustment,
 # WLSMV, asbestos groups, equal loadings and the Wald test.
-# Results: Report fit, group-specific cessation-cancer estimates, the path-
-# difference test, and the two linked abstinence paths with their CIs.
+# Results: Report fit, group-specific cessation-cancer paths and their comparison,
+# then the cessation-abstinence and abstinence-cancer paths with CIs.
 
 
 # 2. Answer the opening question ----
 
-# Cessation was associated with __ cancer propensity in each asbestos group.
-# There was __ evidence of differing paths on the model's probit scale.
-# The abstinence paths were __ with the proposed mediating mechanism.
-# These models do not establish a causal risk reduction or a proportion mediated.
-# Complete simulated outcomes remove missing-outcome selection in this exercise,
-# but do not remove confounding or establish causality.
+# After accounting for abstinence and baseline factors, cessation was associated
+# with __ cancer propensity in the No-asbestos group and __ in the Yes group.
+# The group comparison gave __; the abstinence paths were __.
+# This model does not estimate the overall cessation effect or a risk-scale
+# indirect effect. Report the pathway estimates on their probit scale.
 
 
 # 3. Save tables and figures ----
@@ -408,6 +389,8 @@ ft_ca <- as_flex_table(tab_ca) %>%
 
 save_as_docx("Cohort" = ft_desc, "Cancer by asbestos" = ft_ca,
              path = "output/tables/s12_descriptive.docx")
+
+save_as_docx(tab_sem, path = "output/tables/s12_sem_results.docx")
 
 
 p_dag <- ggdag(dag, node = FALSE, text = FALSE) +
@@ -431,60 +414,6 @@ p_yes <- qgraph::qgraph(p_yes, filetype = "png",
 
 # OPTIONAL EXTRAS
 # Skip all sections below without affecting the analysis or descriptive tables.
-
-
-# OPTIONAL: one table for reporting ----
-
-# Collect the key paths from the two fitted models.
-
-res <- bind_rows(
-  parameterEstimates(fit1, ci = TRUE) %>% mutate(model = "Model 1"),
-  parameterEstimates(fit2, ci = TRUE) %>% mutate(model = "Model 2")
-) %>%
-  filter(op == "~", (lhs == "lung_ca" & rhs == "stop_smoke") |
-           (model == "Model 2" & lhs == "abstinent" & rhs == "stop_smoke") |
-           (model == "Model 2" & lhs == "lung_ca" & rhs == "abstinent")) %>%
-  mutate(Path = case_when(
-    model == "Model 1" ~ "Model 1: Cessation → lung cancer",
-    lhs == "abstinent" ~ "Model 2: Cessation → abstinence",
-    rhs == "abstinent" ~ "Model 2: Abstinence → lung cancer",
-    TRUE ~ "Model 2: Cessation → lung cancer"),
-    Asbestos = c("No asbestos", "Asbestos")[group],
-    Result = sprintf("%.2f (%.2f to %.2f)", est, ci.lower, ci.upper)) %>%
-  select(Path, Asbestos, Result) %>%
-  arrange(match(Path, c("Model 1: Cessation → lung cancer",
-                        "Model 2: Cessation → abstinence",
-                        "Model 2: Abstinence → lung cancer",
-                        "Model 2: Cessation → lung cancer"))) %>%
-  pivot_wider(names_from = Asbestos, values_from = Result)
-
-fit1_measures <- fitMeasures(fit1, c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr"))
-
-fit2_measures <- fitMeasures(fit2, c("cfi.scaled", "tli.scaled", "rmsea.scaled", "srmr"))
-
-# The table reports unstandardised probit coefficients and 95% confidence intervals.
-
-tab_sem <- flextable(res) %>%
-  set_caption("SEM results by asbestos exposure") %>%
-  set_header_labels(Path = "Model and relationship",
-                    `No asbestos` = "No asbestos: estimate (95% CI)",
-                    Asbestos = "Asbestos: estimate (95% CI)") %>%
-  autofit() %>%
-  add_footer_lines(c(
-    sprintf("Complete simulated cohort: %d participants.", nrow(dat)),
-    sprintf("Wald test of Model 1 group difference: chi-square(%d) = %.2f, %s.",
-            test_mod$df, test_mod$stat, style_pvalue(test_mod$p.value, prepend_p = TRUE)),
-    sprintf("Model 1 fit: CFI %.3f; TLI %.3f; RMSEA %.3f; SRMR %.3f.",
-            fit1_measures[1], fit1_measures[2], fit1_measures[3], fit1_measures[4]),
-    sprintf("Model 2 fit: CFI %.3f; TLI %.3f; RMSEA %.3f; SRMR %.3f.",
-            fit2_measures[1], fit2_measures[2], fit2_measures[3], fit2_measures[4]),
-    "Model 1 omits abstinence; Model 2 includes abstinence. CFI, TLI and RMSEA are scaled.",
-    "Coefficients and CIs are unstandardised and on the probit scale. Cancer and abstinence paths adjust for latent dependence, age, sex, pack-years and income."
-  ))
-
-tab_sem
-
-save_as_docx(tab_sem, path = "output/tables/s12_sem_results.docx")
 
 
 # OPTIONAL: challenge the conclusion
